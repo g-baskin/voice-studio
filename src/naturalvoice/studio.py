@@ -25,6 +25,7 @@ from scipy import signal
 
 from . import audio as aio
 from . import humanize as hz
+from . import speech_tags, tag_sounds
 
 SR = 24000
 MAX_LINES = 500
@@ -145,33 +146,36 @@ def clone_emotion_tags() -> list[str]:
 type InlineSegment = tuple[Literal["text"], str] | tuple[Literal["pause"], float]
 
 
+def _clone_installed() -> bool:
+    try:
+        from . import clone
+
+        return bool(clone.installed())
+    except Exception:
+        return False
+
+
+def tag_tokens(voice: str, ctags: list[str] | None = None) -> frozenset[str]:
+    """Native clone tokens for a clone voice (from the engine); the default token set otherwise."""
+    if speech_tags.voice_kind(voice) == "clone":
+        return frozenset(clone_emotion_tags() if ctags is None else ctags)
+    return frozenset(speech_tags.CLONE_TOKENS)
+
+
 def parse_inline(text: str, passthrough: set[str] | frozenset = frozenset()) -> tuple[list[InlineSegment], list[str]]:
-    """Split line text into [('text', str) | ('pause', seconds)] plus warnings."""
+    """Compatibility wrapper over speech_tags.parse_tagged: [('text', str) | ('pause', seconds)] plus warnings.
+    With `passthrough` (clone tokens) the text is parsed for a clone voice; sounds and styles are dropped."""
+    kind: speech_tags.VoiceKind = "clone" if passthrough else "stock"
+    segs, warnings = speech_tags.parse_tagged(text, kind, frozenset(passthrough))
     out: list[InlineSegment] = []
-    warnings: list[str] = []
-    pos = 0
-    for m in TAG.finditer(text):
-        body = m.group(1).strip()
-        pm = PAUSE_TAG.match(body)
-        if pm:
-            sec = float(pm.group(1)) / (1000 if (pm.group(2) or "").lower() == "ms" else 1)
-            if not 0.1 <= sec <= 10:
-                warnings.append(f"[{body}] is outside 0.1-10 s; used {min(max(sec, 0.1), 10):g} s.")
-                sec = min(max(sec, 0.1), 10.0)
-            kind: tuple[Literal["pause"], float] = ("pause", sec)
-        elif body.lower() == "break":
-            kind = ("pause", BREAK_SECONDS)
-        elif body.lower() in passthrough:
-            continue  # clone emotion tag: left in the text for the engine, no warning
-        else:
-            warnings.append(f"Unknown tag [{body}] is read as text. Known tags: [pause 1.5s], [break].")
-            continue
-        if text[pos : m.start()].strip():
-            out.append(("text", text[pos : m.start()]))
-        out.append(kind)
-        pos = m.end()
-    if text[pos:].strip():
-        out.append(("text", text[pos:]))
+    for sg in segs:
+        if sg[0] == "pause":
+            out.append(("pause", float(sg[1])))
+        elif sg[0] == "text":
+            if out and out[-1][0] == "text":
+                out[-1] = ("text", out[-1][1] + sg[1])
+            else:
+                out.append(("text", sg[1]))
     return out, warnings
 
 
@@ -340,11 +344,14 @@ def lint_project(project: dict) -> list[str]:
     out = []
     ctags = None
     for i, ln in enumerate(project.get("lines", []), 1):
-        pt: frozenset[str] = frozenset()
-        if str(ln.get("voice", "")).startswith("clone:"):
-            ctags = clone_emotion_tags() if ctags is None else ctags
-            pt = frozenset(ctags)
-        _, w = parse_inline(ln.get("text", ""), pt)
+        voice = str(ln.get("voice", ""))
+        kind = speech_tags.voice_kind(voice)
+        if kind == "clone" and ctags is None:
+            ctags = clone_emotion_tags()
+        segs, w = speech_tags.parse_tagged(ln.get("text", ""), kind, tag_tokens(voice, ctags))
+        sounds = [sg for sg in segs if sg[0] == "sound" and not speech_tags.TAGS[sg[1]].breath]
+        if sounds and not _clone_installed():
+            w = w + [f"[{sg[1]}] needs the cloning engine for this voice and will be skipped." for sg in sounds]
         out += [f"Line {i}: {x}" for x in w]
         if not ln.get("text", "").strip():
             out.append(f"Line {i}: empty, will be skipped.")
@@ -656,6 +663,8 @@ def line_key(line: dict, dictionary: dict, polish: bool) -> str:
             polish,
             int(line.get("take") or 0),
             line.get("style") if line.get("delivery") == "custom" else None,
+            speech_tags.CATALOG_VERSION,
+            tag_sounds.SOUND_VERSION,
         ],
         sort_keys=True,
     )
@@ -695,12 +704,14 @@ def render_line(line: dict, dictionary: dict | None = None, polish: bool = False
     d = delivery_of(line)
     speed = float(np.clip(line["speed"] * d["speed"], 0.5, 2.0))
     pitch = float(np.clip(line["pitch"] + d["pitch"], -4.0, 4.0))
-    segments, _ = parse_inline(line["text"])
-    rng = np.random.default_rng(int(key[:8], 16))
+    clone = line["voice"].startswith("clone:")
+    kind = speech_tags.voice_kind(line["voice"])
+    segments, _ = speech_tags.parse_tagged(line["text"], kind, tag_tokens(line["voice"]))
+    seed = int(key[:8], 16)
+    rng = np.random.default_rng(seed)
     pieces: list[np.ndarray] = []
     phrases: list[dict] = []
     cursor = 0
-    clone = line["voice"].startswith("clone:")
     if not clone:
         from . import voices as vlib
 
@@ -711,39 +722,78 @@ def render_line(line: dict, dictionary: dict | None = None, polish: bool = False
             style = vlib.style_of(line["voice"]) if isinstance(voice_arg, str) else np.asarray(voice_arg, np.float32)
             prng = np.random.default_rng(take)
             voice_arg = (style + prng.normal(0, TAKE_STYLE_JITTER * float(style.std()), style.shape)).astype(np.float32)
-    for kind, val in segments:
-        if kind == "pause":
-            n = int(float(val) * SR)
+        kdict = {**speech_tags.FILLER_PHONEMES, **(dictionary or {})}
+    gap = np.zeros(int(SOUND_GAP * SR), np.float32)
+    for n_seg, sg in enumerate(segments):
+        if sg[0] == "pause":
+            if pieces:  # pauses are exact: drop the voice's own trailing silence first
+                cut = _trailing_silence(pieces[-1])
+                if cut:
+                    pieces[-1] = pieces[-1][: len(pieces[-1]) - cut]
+                    cursor -= cut
+            n = int(float(sg[1]) * SR)
             pieces.append(np.zeros(n, np.float32))
             cursor += n
             continue
-        marked, hits = mark_dictionary(str(val), dictionary or {})
+        if sg[0] == "sound":
+            tag = speech_tags.TAGS[sg[1]]
+            snd: np.ndarray | None
+            if tag.breath:
+                snd = tag_sounds.synth_breath(tag.breath, SR, seed + n_seg)  # type: ignore[arg-type]
+            else:
+                snd = tag_sounds.stock_sound(line["voice"], tag.clone_token, seed % 1000)
+            if snd is None or not len(snd):
+                continue  # lint_project warns: needs the cloning engine
+            snd = np.asarray(snd, np.float32).reshape(-1)
+            for p_ in (gap, snd, gap):
+                pieces.append(p_)
+                cursor += len(p_)
+            continue
+        st_ = sg[2]
+        sp_seg = float(np.clip(speed * st_.get("speed", 1.0), 0.5, 2.0))
+        seg_pieces: list[np.ndarray] = []
+        seg_phrases: list[dict] = []
+        scur = 0
         if clone:
-            a, sr = tts.speak(spoken_text(marked, hits), line["voice"], speed, humanize=False)
+            marked, hits = mark_dictionary(str(sg[1]), dictionary or {})
+            a, sr = tts.speak(spoken_text(marked, hits), line["voice"], sp_seg, humanize=False, tags=False)
             if sr != SR:
                 a = signal.resample_poly(a, SR, sr).astype(np.float32)
             a = np.asarray(a, np.float32).reshape(-1)
-            phrases.append(
+            seg_phrases.append(
                 {
-                    "start": (cursor + int(0.15 * SR)) / SR,
-                    "end": (cursor + max(len(a) - int(0.3 * SR), 1)) / SR,
+                    "start": int(0.15 * SR) / SR,
+                    "end": max(len(a) - int(0.3 * SR), 1) / SR,
                     "text": " ".join(TAG.sub(" ", display_text(marked, hits)).split()),
                 }
             )  # tags are sounds, not words
-            pieces.append(a)
-            cursor += len(a)
+            seg_pieces.append(a)
+            scur += len(a)
+        else:
+            marked, hits = mark_dictionary(str(sg[1]), kdict)
+            chunks = tts.split_chunks(marked)
+            for i, (phrase, pause) in enumerate(chunks):
+                sp = float(np.clip(sp_seg * (1 + rng.normal(0, 0.02)), 0.5, 2.0))
+                a = _kokoro_phrase(k, phrase, hits, voice_arg, sp, lang)
+                seg_phrases.append(
+                    {"start": scur / SR, "end": (scur + len(a)) / SR, "text": display_text(phrase, hits)}
+                )
+                seg_pieces.append(a)
+                scur += len(a)
+                if i < len(chunks) - 1:
+                    n = int(pause * d["pause"] * st_.get("pause", 1.0) * (1 + rng.uniform(-0.1, 0.1)) * SR)
+                    seg_pieces.append(np.zeros(n, np.float32))
+                    scur += n
+        if not seg_pieces:
             continue
-        chunks = tts.split_chunks(marked)
-        for i, (phrase, pause) in enumerate(chunks):
-            sp = float(np.clip(speed * (1 + rng.normal(0, 0.02)), 0.5, 2.0))
-            a = _kokoro_phrase(k, phrase, hits, voice_arg, sp, lang)
-            phrases.append({"start": cursor / SR, "end": (cursor + len(a)) / SR, "text": display_text(phrase, hits)})
-            pieces.append(a)
-            cursor += len(a)
-            if i < len(chunks) - 1:
-                n = int(pause * d["pause"] * (1 + rng.uniform(-0.1, 0.1)) * SR)
-                pieces.append(np.zeros(n, np.float32))
-                cursor += n
+        a = _style_dsp(np.concatenate(seg_pieces).astype(np.float32), st_, seed + n_seg)
+        ratio = len(a) / max(scur, 1)
+        for ph_ in seg_phrases:
+            phrases.append(
+                {**ph_, "start": cursor / SR + ph_["start"] * ratio, "end": cursor / SR + ph_["end"] * ratio}
+            )
+        pieces.append(a)
+        cursor += len(a)
     if not phrases:
         raise StudioError("This line has no words to speak.")
     x = np.concatenate(pieces).astype(np.float32)
@@ -757,6 +807,35 @@ def render_line(line: dict, dictionary: dict | None = None, polish: bool = False
         while len(_cache) > CACHE_SIZE:
             _cache.popitem(last=False)
     return x, phrases
+
+
+SOUND_GAP = 0.12  # natural gap around non-verbal sounds (s)
+FADE_OUT_S = 0.8
+
+
+def _trailing_silence(x: np.ndarray, keep: float = 0.04, floor: float = 0.003) -> int:
+    """Samples of near-silence at the end of x beyond `keep` seconds (0 if none)."""
+    loud = np.flatnonzero(np.abs(x) > floor)
+    if not len(loud):
+        return 0
+    return max(0, len(x) - int(loud[-1]) - 1 - int(keep * SR))
+
+
+def _style_dsp(x: np.ndarray, st_: dict, seed: int = 0) -> np.ndarray:
+    """Per-segment delivery processing from a speech_tags Style."""
+    x = _pitch(x, float(st_.get("pitch", 0.0)))
+    x = _eq(x, st_.get("eq") or [])
+    if st_.get("whisper"):
+        x = tag_sounds.whisperize(x, SR, seed)
+    stretch = float(st_.get("stretch", 1.0))
+    if abs(stretch - 1) > 1e-3:
+        x = time_stretch(x, 1 / stretch)
+    if st_.get("fade_out") and len(x):
+        n = min(len(x), int(FADE_OUT_S * SR))
+        x = x.copy()
+        x[-n:] *= (10 ** (np.linspace(0, -18, n) / 20)).astype(np.float32)
+    g = float(st_.get("gain", 0.0))
+    return (x * 10 ** (g / 20)).astype(np.float32) if g else x.astype(np.float32)
 
 
 def time_stretch(x: np.ndarray, factor: float) -> np.ndarray:

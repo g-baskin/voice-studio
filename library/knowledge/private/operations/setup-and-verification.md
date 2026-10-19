@@ -25,6 +25,7 @@ Voice Studio has three independent Python environments. Installing one never ins
 | Base models | `scripts/download_models.sh [dir]` | Kokoro, GTCRN, DNSMOS, CAM++ into `models/`, about 385 MB, SHA-256 verified, re-runnable (`scripts/download_models.sh:2-44`) |
 | Cloning engine (optional) | `scripts/setup_clone_engine.sh [fp32\|q8\|all]` | `uv sync` in `engines/chatterbox`, then pinned Hugging Face revision models, default fp32 about 3.3 GB (`scripts/setup_clone_engine.sh:4-18`) |
 | Media engine (optional) | `scripts/setup_media_engine.sh` | `uv sync --project engines/media --locked`, then `download_media_models.py` (`scripts/setup_media_engine.sh:2-6`) |
+| Offline ASR (optional) | `scripts/setup_media_engine.sh --asr` | Also fetches Parakeet TDT 110M int8 (about 103 MB, SHA-256 pinned) as `engines/media/models/asr-*`; `tests/test_asr.py` skips without it |
 | Node tooling | `npm ci --ignore-scripts` | Lint and type tools (`README.md:148`) |
 
 ffmpeg and `uv` must be on `PATH` (`README.md:31`). The media engine also needs Chatterbox for previewing sample versions (`docs/sample-collections.md`, Setup section).

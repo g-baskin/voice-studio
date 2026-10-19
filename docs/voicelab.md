@@ -20,6 +20,13 @@ so replaying one is instant. You can also copy the voice id or use **Use in Stud
 `studio.html?voice=<id>`. Your own voices also have **Rename**, **Delete** and (for designed voices) **Edit**,
 which re-opens the saved recipe in Design.
 
+## Tags
+A listening page for [speech tags](speech-tags.md). Pick a voice and search by tag, accepted spelling or
+description. Tags are grouped like the Studio picker; each shows its example sentence and how this voice performs
+it, and tags the voice can't perform are greyed out with the reason. **Play** renders the example through the normal
+Studio line renderer (`POST /api/tags/preview`). The first sound on a stock or custom voice can take about 30-50 s
+while clone-assist prepares it; it is cached after that.
+
 ## Design (blend)
 Mix 2–5 voices (stock or your own). The weight sliders are normalised, so the shares always add up to 100%,
 and the style is the weighted mean of the chosen styles. Save stores the normalised recipe in the voice's metadata

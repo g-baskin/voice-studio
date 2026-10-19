@@ -67,6 +67,17 @@
     .linecard .row > select, .linecard .row > input { flex:1 1 100%; }
     .card { padding:16px; }
   }
+.tagpick{margin-top:6px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--card);box-shadow:var(--shadow-pop);padding:8px}
+.tagpick input[type=search]{width:100%}
+.tagpick-list{max-height:280px;overflow:auto;margin-top:6px}
+.tagpick-group{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);margin:8px 4px 2px}
+.tagpick-opt{display:flex;gap:10px;align-items:baseline;padding:5px 8px;border-radius:var(--radius-sm);cursor:pointer}
+.tagpick-opt:hover,.tagpick-opt[aria-selected=true]{background:var(--hover)}
+.tagpick-opt[aria-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.tagpick-opt[aria-disabled=true]{cursor:not-allowed;color:var(--faint)}
+.tagpick-label{min-width:11em;font-weight:550}
+.tagpick-desc{color:var(--muted);font-size:13px}
+.tagpick-opt[aria-disabled=true] .tagpick-desc{color:var(--faint)}
 </style>
 </head>
 <body>
@@ -176,7 +187,7 @@
         <div class="field"><label for="gen-cta">Call to action <span class="hint">optional</span></label><input id="gen-cta" type="text" maxlength="200" placeholder="e.g. Visit us on Main Street."></div>
         <div class="field"><label for="gen-audience">Audience <span class="hint">optional</span></label><input id="gen-audience" type="text" maxlength="200" placeholder="e.g. commuters, students"></div>
       </div>
-      <label style="display:block;margin-top:10px"><input type="checkbox" id="gen-tags"> Use emotion tags <span class="hint">([chuckle], [sigh]…; they only sound in cloned voices, other voices would read them aloud)</span></label>
+      <label style="display:block;margin-top:10px"><input type="checkbox" id="gen-tags"> Use emotion tags <span class="hint">([chuckle], [sigh]…; tags are performed, never read aloud; ones a voice can't perform are removed)</span></label>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="gen-write" type="button">Write script</button>
         <button class="btn secondary" id="gen-sample" type="button">Surprise me (test script)</button>
@@ -202,7 +213,7 @@
 
   <section class="card" aria-labelledby="script-h">
     <div class="row" style="justify-content:space-between"><h2 id="script-h">Script</h2><span class="hint" id="count"></span></div>
-    <p class="hint">Inline tags: <code>[pause 1.5s]</code> (0.1–10 s) and <code>[break]</code> (paragraph pause). Other bracketed text is read aloud, and you'll get a warning. Keyboard: Alt+↑ / Alt+↓ moves the focused line.</p>
+    <p class="hint">Inline tags: <code>[pause 1.5s]</code> (0.1–10 s) and <code>[break]</code> (paragraph pause). Use <strong>Tags</strong> on a line for sounds, delivery, timing and hesitations. Tags are performed, never read aloud; unknown or unavailable ones are removed with a warning. Keyboard: Alt+↑ / Alt+↓ moves the focused line.</p>
     <div id="lines"></div>
     <p class="hint" id="empty">No lines yet. Add a line or paste a script above.</p>
     <button class="btn secondary" id="add" type="button">+ Add line</button>

@@ -238,6 +238,13 @@ export interface VoiceLabElements {
   "tab-design": HTMLElementTagNameMap["button"];
   "tab-library": HTMLElementTagNameMap["button"];
   "tab-match": HTMLElementTagNameMap["button"];
+  "tab-tags": HTMLElementTagNameMap["button"];
+  "tagAudio": HTMLElementTagNameMap["audio"];
+  "tagList": HTMLElementTagNameMap["div"];
+  "tagSearch": HTMLElementTagNameMap["input"];
+  "tagStatus": HTMLElementTagNameMap["p"];
+  "tagVoice": HTMLElementTagNameMap["select"];
+  "tags": HTMLElementTagNameMap["section"];
 }
 export interface SampleElements {
   "buildVersion": HTMLElementTagNameMap["button"];

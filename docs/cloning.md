@@ -117,7 +117,12 @@ The voice moves almost completely to the target. Similarity is a little lower th
 
 ## Emotion tags
 
-Supported tags, written inline: `[clear throat] [sigh] [shush] [cough] [groan] [sniff] [gasp] [chuckle] [laugh]`.
+Native sounds, performed by the cloning engine itself: `[clear throat] [sigh] [shush] [cough] [groan] [sniff] [gasp] [chuckle] [laugh]` (`[giggle]` maps to `[chuckle]`).
+
+In the Studio, Voice Lab previews and Clean text-to-voice, cloned voices also take the rest of the
+[speech tag library](speech-tags.md): synthesised breaths, delivery tags such as `[whisper]` or `[slowly]`, timing
+tags such as `[beat]`, spoken hesitations such as `[um]` (including `[uh-huh]`, which only cloned voices offer) and
+next-word tags such as `[emphasis]`. The rest of this section is about the 9 native sounds.
 
 This is the upstream `EVENT_TAGS` list in https://github.com/resemble-ai/chatterbox/blob/master/gradio_tts_turbo_app.py, used as in `example_tts_turbo.py`. Upstream `tts_turbo.py` tokenizes text with the plain HF tokenizer and does no special tag handling.
 

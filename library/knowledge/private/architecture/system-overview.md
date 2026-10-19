@@ -8,6 +8,7 @@ For maintainers who need the runtime shape of Voice Studio: which processes exis
 - [`../data/storage-layout.md`](../data/storage-layout.md)
 - [`../operations/setup-and-verification.md`](../operations/setup-and-verification.md)
 - [`../voices/sample-collections-design.md`](../voices/sample-collections-design.md)
+- [`../voices/speech-tags.md`](../voices/speech-tags.md) (speech tag parsing, clone-assist sounds, `/api/tags`)
 - [`../../../../docs/adr/0001-isolate-the-cloning-engine.md`](../../../../docs/adr/0001-isolate-the-cloning-engine.md)
 - [`../../../../docs/adr/0004-isolate-media-analysis-and-version-references.md`](../../../../docs/adr/0004-isolate-media-analysis-and-version-references.md)
 

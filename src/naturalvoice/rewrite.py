@@ -10,11 +10,14 @@ Rule-based steps (each reported back, so nothing changes silently):
 * common abbreviations (Dr., vs., etc.) and "&" -> words
 * long sentences are split at natural joints so there is room to breathe
 * optional contractions for a conversational tone
+* optional "natural speech" pass (off by default): a few [um]/[uh] fillers, [breath] and discourse markers
 """
 
 from __future__ import annotations
 
+import random
 import re
+from typing import Literal
 
 from . import llm
 
@@ -248,8 +251,10 @@ def split_long(text: str, max_words: int = 24) -> tuple[str, int]:
     return " ".join(out), n
 
 
-def rule_rewrite(text: str, conversational: bool = False) -> dict:
-    """Deterministic clean-up. Returns {text, notes}."""
+def rule_rewrite(text: str, conversational: bool = False, natural: str = "off", seed: int = 0) -> dict:
+    """Deterministic clean-up. Returns {text, notes} (+ changes when natural is subtle|conversational)."""
+    if natural not in NATURAL_LEVELS:
+        raise ValueError("Natural speech must be off, subtle or conversational.")
     original = text
     notes: list[str] = []
     # Square-bracket tags ([pause 1s], [laugh], ...) are instructions, not prose: park them, restore at the end.
@@ -280,9 +285,160 @@ def rule_rewrite(text: str, conversational: bool = False) -> dict:
     t = re.sub(r"[ \t]+", " ", t)
     t = re.sub(r"\s+([,.;:!?])", r"\1", t).strip()
     t = re.sub("[\ue100-\uf8ff]", lambda m: parked[ord(m.group(0)) - 0xE100], t)
+    changes: list[dict] = []
+    if natural != "off":
+        nat = naturalize(t, natural, seed)  # type: ignore[arg-type]
+        t, changes = nat["text"], nat["changes"]
+        if changes:
+            notes.append(f"Added {len(changes)} natural speech touch{'es' if len(changes) != 1 else ''} ({natural}).")
     if t == original.strip() and not notes:
         notes.append("Nothing needed fixing.")
-    return {"text": t, "notes": notes, "engine": "built-in rules"}
+    out: dict[str, object] = {"text": t, "notes": notes, "engine": "built-in rules"}
+    if natural != "off":
+        out["changes"] = changes
+    return out
+
+
+# ---------------------------------------------------------------- natural speech pass
+
+# Canonical tag spellings (research §4). Kept as strings here: this module does not import speech_tags.
+UM, UH, BREATH, BEAT = "[um]", "[uh]", "[breath]", "[beat]"
+NATURAL_LEVELS = ("off", "subtle", "conversational")
+FILLERS_PER_WORD = {"subtle": 0.01, "conversational": 0.03}  # research §2: VO stays far below ~6/100 disfluencies
+DISCOURSE_MARKERS = ("well,", "so,", "you know,")
+# Words that may be lower-cased after a sentence-initial discourse marker ("So, the plan..."); never names.
+_LOWERABLE = set(
+    "the this that these those it its we you they there here a an our my your their what how when now then if "
+    "and but or once today every each most some many all".split()
+)
+NATURAL_LLM_TAGS = {
+    "subtle": [UM, UH, BREATH, BEAT],
+    "conversational": [UM, UH, BREATH, BEAT, "[chuckle]", "[sigh]"],
+}
+_TAG = re.compile(r"\[[^\[\]\n]{1,40}\]")
+_TOKEN = re.compile(r"\[[^\[\]\n]{1,40}\]|[^\s\[]+|\[")
+_MIN_GAP = 6  # words between inserted events
+
+
+def naturalize(text: str, level: Literal["subtle", "conversational"] = "subtle", seed: int = 0) -> dict:
+    """Insert a few natural hesitations into finished speech text. Deterministic for a given seed.
+
+    Fillers go only at a sentence or clause boundary, before a new point (um before a long upcoming phrase, uh
+    before a short one), never in the first two words, inside quotes, between parts of a name or number, or
+    next to an existing [tag]. [breath] only at paragraph starts or before sentences longer than 25 words.
+    Returns {text, changes:[{index, tag, before, reason}]} where index is the word position.
+    """
+    if level not in FILLERS_PER_WORD:
+        raise ValueError("Level must be subtle or conversational.")
+    toks = [(m.start(), m.group(0)) for m in _TOKEN.finditer(text)]
+    words = [i for i, (_, tk) in enumerate(toks) if not _TAG.fullmatch(tk)]
+    n_words = len(words)
+    budget = int(n_words * FILLERS_PER_WORD[level])
+    breath_budget = max(1, n_words // 100)
+    rng = random.Random(seed)
+
+    in_quote = False
+    cands: list[tuple[int, int, str, float, int]] = []  # (word_no, token_index, kind, weight, upcoming words)
+    for w, i in enumerate(words):
+        pos, tk = toks[i]
+        prev = toks[i - 1][1] if i else ""
+        quote_before = in_quote
+        in_quote ^= tk.count('"') % 2 == 1
+        if w < 2 or quote_before or tk.startswith('"') or _TAG.fullmatch(prev):
+            continue
+        para = bool(re.search(r"\n\s*\n\s*$", text[:pos]))
+        sent = prev[-1:] in ".!?" or prev.endswith(('."', '!"', '?"'))
+        clause = prev[-1:] in ",;:"
+        if not (para or sent or clause):
+            continue
+        if (
+            clause
+            and (
+                (prev[:1].isupper() and tk[:1].isupper())  # "Paris, France"
+                or (prev[-2:-1].isdigit() and tk[:1].isdigit())  # "1, 200"
+            )
+        ):
+            continue
+        rest = words[w:]
+        upto = 0  # words to the next clause/sentence end, and to the sentence end
+        for j in rest:
+            upto += 1
+            if toks[j][1][-1:] in ",;:.!?":
+                break
+        sent_len = 0
+        for j in rest:
+            sent_len += 1
+            if toks[j][1][-1:] in ".!?":
+                break
+        if para or (sent and sent_len > 25):
+            cands.append((w, i, "breath", 3.0, upto))
+        cands.append((w, i, "filler", 4.5 if (sent or para) else 1.0, upto))
+
+    chosen: list[tuple[int, int, str, float, int]] = []
+    nb = nf = 0
+    pool = list(cands)
+    while pool and (nf < budget or nb < breath_budget):
+        pool = [
+            c
+            for c in pool
+            if ((c[2] == "filler" and nf < budget) or (c[2] == "breath" and nb < breath_budget))
+            and all(abs(c[0] - d[0]) >= _MIN_GAP for d in chosen)
+        ]
+        if not pool:
+            break
+        c = rng.choices(pool, weights=[c[3] for c in pool])[0]
+        pool.remove(c)
+        chosen.append(c)
+        if c[2] == "breath":
+            nb += 1
+        else:
+            nf += 1
+
+    edits: list[tuple[int, int, str, dict]] = []  # (pos, chars replaced, inserted text, change)
+    for c in sorted(chosen):
+        w, i, kind = c[0], c[1], c[2]
+        pos, tk = toks[i]
+        if kind == "breath":
+            edits.append((pos, 0, BREATH + " ", _change(w, BREATH, tk, "breath before a long stretch of speech")))
+            continue
+        if level == "conversational" and rng.random() < 0.3:
+            marker = rng.choice(DISCOURSE_MARKERS)
+            sent_start = c[3] > 1
+            change = _change(w, marker.rstrip(","), tk, "discourse marker before a new point")
+            if not sent_start:
+                edits.append((pos, 0, marker + " ", change))
+                continue
+            if tk.rstrip(",.;:!?").lower() in _LOWERABLE:
+                edits.append((pos, 1, marker[:1].upper() + marker[1:] + " " + tk[:1].lower(), change))
+                continue
+        tag, reason = (UM, "um before a longer upcoming phrase") if c[4] >= 6 else (UH, "uh before a short phrase")
+        edits.append((pos, 0, tag + " ", _change(w, tag, tk, reason)))
+
+    out, last = [], 0
+    for pos, n, ins, _ in edits:
+        out += [text[last:pos], ins]
+        last = pos + n
+    out.append(text[last:])
+    return {"text": "".join(out), "changes": [e[3] for e in edits]}
+
+
+def _change(index: int, tag: str, before: str, reason: str) -> dict:
+    return {"index": index, "tag": tag, "before": before, "reason": reason}
+
+
+def strip_unlisted_tags(original: str, out: str, allowed: list[str]) -> tuple[str, list[str]]:
+    """Remove [tags] a language model added that are neither in the original text nor on the allow-list."""
+    keep = {t.lower() for t in _TAG.findall(original)} | {t.lower() for t in allowed}
+    removed: list[str] = []
+
+    def fix(m: re.Match) -> str:
+        if m.group(0).lower() in keep or re.fullmatch(r"\[(pause [\d.]+m?s|break)\]", m.group(0).lower()):
+            return m.group(0)
+        removed.append(m.group(0))
+        return ""
+
+    cleaned = re.sub(r"[ \t]{2,}", " ", _TAG.sub(fix, out)).strip()
+    return cleaned, removed
 
 
 # ---------------------------------------------------------------- optional smarter rewrite
@@ -306,20 +462,44 @@ def chat(system: str, user: str, temperature: float = 0.4, timeout: float = 90) 
     return llm.chat(system, user, temperature, timeout)
 
 
-def llm_rewrite(text: str, tone: str = "natural", instruction: str = "") -> dict:
+def llm_rewrite(text: str, tone: str = "natural", instruction: str = "", natural: str = "off") -> dict:
     """Ask a language model to rewrite for speech. Raises RuntimeError with a plain message if none is set up."""
     if tone not in TONES:
         raise ValueError("Unknown tone.")
+    if natural not in NATURAL_LEVELS:
+        raise ValueError("Natural speech must be off, subtle or conversational.")
+    allowed = NATURAL_LLM_TAGS.get(natural, [])
+    natural_rule = (
+        f"You may add a few natural speech tags, using ONLY these exact tags: {' '.join(allowed)}. Use them "
+        + (
+            "very sparingly: at most one per hundred words"
+            if natural == "subtle"
+            else "sparingly: at most three per hundred words"
+        )
+        + ", only before a new point or sentence, never inside a name, number or quote, and never two in a row. "
+        + (
+            "You may also start the odd clause with 'well,', 'so,' or 'you know,'. "
+            if natural == "conversational"
+            else ""
+        )
+        if allowed
+        else ""
+    )
     system = (
         "You rewrite text so it reads well when spoken aloud by a voice actor. Keep the meaning and every fact. "
         "Write numbers and symbols as words. Do not add stage directions, markdown or quotes. Keep tags "
         "in square brackets such as [pause 1s] or [laugh] exactly as written. Reply with only the rewritten text. "
         + TONES[tone]
+        + (" " + natural_rule if natural_rule else "")
         + (" Extra direction: " + instruction.strip()[:300] if instruction.strip() else "")
     )
     out = chat(system, text)
+    notes = [f"Rewritten for a {tone} tone by a language model. Read it before using it."]
+    out, removed = strip_unlisted_tags(text, out, allowed)
+    if removed:
+        notes.append("Removed tags the model invented: " + " ".join(sorted(set(removed))) + ".")
     return {
         "text": out,
-        "notes": [f"Rewritten for a {tone} tone by a language model. Read it before using it."],
+        "notes": notes,
         "engine": "language model",
     }

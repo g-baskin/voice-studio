@@ -8,6 +8,7 @@ updated: 2026-10-19
 path: "src/naturalvoice/web/studio.js"
 language: js
 depends_on:
+  - "[[entities/tags_api-module]]"
   - "[[studio-api-module]]"
   - "[[llm-api-module]]"
   - "[[scriptgen-module]]"

@@ -9,6 +9,7 @@ path: "src/naturalvoice/voices.py"
 language: py
 depends_on: []
 used_by:
+  - "[[entities/tag_sounds-module]]"
   - "[[entities/studio-module]]"
   - "[[entities/llm-module]]"
   - "[[entities/server-app]]"

@@ -8,6 +8,7 @@ updated: 2026-10-19
 path: "src/naturalvoice/server.py"
 language: py
 depends_on:
+  - "[[entities/tags_api-module]]"
   - "[[entities/humanize-settings]]"
   - "[[entities/audio-module]]"
   - "[[entities/voices-module]]"

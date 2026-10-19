@@ -24,7 +24,62 @@ KINDS = {
     "dialogue": "Dialogue between two people",
 }
 TONES = ["friendly", "energetic", "professional", "calm", "dramatic", "funny"]
-CLONE_TAGS = ["[chuckle]", "[laugh]", "[sigh]", "[gasp]"]
+# Canonical tag spellings (research §4); kept as strings, this module does not import speech_tags.
+# Cloned voices: the 9 sounds the clone engine performs natively.
+CLONE_SOUND_TAGS = [
+    "[chuckle]",
+    "[laugh]",
+    "[sigh]",
+    "[gasp]",
+    "[cough]",
+    "[clear throat]",
+    "[sniff]",
+    "[groan]",
+    "[shush]",
+]
+CLONE_TAGS = CLONE_SOUND_TAGS  # backwards-compatible name
+# Stock/custom voices: delivery, timing and filler tags, plus sounds performed through clone-assist.
+STOCK_TAGS = [
+    "[beat]",
+    "[breath]",
+    "[um]",
+    "[uh]",
+    "[whisper]",
+    "[excited]",
+    "[softly]",
+    "[slowly]",
+    "[emphasis]",
+    *CLONE_SOUND_TAGS,
+]
+TONE_SOUND = {
+    "friendly": "[chuckle]",
+    "funny": "[laugh]",
+    "calm": "[sigh]",
+    "dramatic": "[gasp]",
+    "energetic": "[chuckle]",
+}
+_TAG = re.compile(r"\[[^\[\]\n]{1,40}\]")
+
+
+def allowed_tags(voices: list[str] | None = None) -> list[str]:
+    """Tags every target voice can perform. Voice ids starting with "clone:" are cloned voices.
+    No voices given: the stock set. A mixed cast gets only tags all its voices support."""
+    kinds = {"clone" if v.startswith("clone:") else "stock" for v in (voices or []) if v}
+    return list(CLONE_SOUND_TAGS) if "clone" in kinds else list(STOCK_TAGS)
+
+
+def sprinkle_tags(lines: list[dict], tone: str, tags: list[str]) -> list[str]:
+    """Add 1-2 natural tags to a template script: a tone sound after the opening line, a beat before the last."""
+    used = []
+    sound = TONE_SOUND.get(tone)
+    if sound in tags and lines:
+        lines[0]["text"] = lines[0]["text"].rstrip() + " " + sound
+        used.append(sound)
+    if "[beat]" in tags and len(lines) > 1:
+        lines[-1]["text"] = "[beat] " + lines[-1]["text"].lstrip()
+        used.append("[beat]")
+    return used
+
 
 SAMPLES = {
     "ad": [
@@ -195,7 +250,9 @@ def llm_script(
     cta: str,
     audience: str,
     emotion_tags: bool,
+    tags: list[str] | None = None,
 ) -> dict:
+    tags = tags or list(CLONE_SOUND_TAGS)
     budget = int(seconds * WORDS_PER_SECOND)
     system = (
         f"You write {KINDS[kind].lower()} scripts for voice actors. Tone: {tone}. Target about {budget} spoken words "
@@ -203,7 +260,15 @@ def llm_script(
         "Write for the ear: short sentences, natural speech, numbers and symbols written as words. No stage directions, "
         "no markdown, no emojis. You may use [pause 1s] for a beat. "
         + (
-            f"You may sparingly use these sound tags where a person would make the sound: {' '.join(CLONE_TAGS)}. "
+            f"You may sparingly (one or two per script) use ONLY these tags: {' '.join(tags)}. Sounds go where a "
+            "person would make the sound. "
+            + (
+                "Delivery tags change the rest of the sentence; fillers go before a new point; [beat] and "
+                "[breath] mark a short pause. "
+                if "[beat]" in tags
+                else ""
+            )
+            + "Do not use any other square-bracket tags. "
             if emotion_tags
             else "Do not use any other square-bracket tags. "
         )
@@ -238,6 +303,7 @@ def generate(
     audience: str = "",
     mode: str = "auto",
     emotion_tags: bool = False,
+    voices: list[str] | None = None,
 ) -> dict:
     if kind not in KINDS:
         raise ValueError("Unknown script type.")
@@ -251,11 +317,12 @@ def generate(
     speakers = [s for s in speakers if s][:4] or ["Narrator"]
     if kind == "dialogue" and len(speakers) < 2:
         speakers = ["Alex", "Sam"]
+    tags = allowed_tags(voices)
     out = None
     fallback_note = None
     if mode in {"auto", "llm"} and (mode == "llm" or rewrite.llm_available()["available"]):
         try:
-            out = llm_script(topic, brief, kind, tone, seconds, speakers, cta, audience, emotion_tags)
+            out = llm_script(topic, brief, kind, tone, seconds, speakers, cta, audience, emotion_tags, tags)
         except RuntimeError as e:
             if mode == "llm":
                 raise
@@ -264,11 +331,31 @@ def generate(
         out = template_script(topic, brief, kind, tone, seconds, speakers, cta)
         if fallback_note:
             out["notes"].insert(0, fallback_note)
+        if emotion_tags and sprinkle_tags(out["lines"], tone, tags):
+            out["notes"].append("Added a couple of natural tags; remove them if you don't want them.")
     # Spell numbers/symbols for speech on every line (tags are protected by the rewrite engine).
     for line in out["lines"]:
         line["text"] = rewrite.rule_rewrite(line["text"])["text"]
-    words = sum(len(line["text"].split()) for line in out["lines"])
+    # Drop any tag the target voices cannot perform, or every tag when emotion tags are off
+    # (pauses and breaks always work).
+    ok = {t.lower() for t in tags} if emotion_tags else set()
+    for line in out["lines"]:
+        line["text"] = re.sub(
+            r" {2,}",
+            " ",
+            _TAG.sub(
+                lambda m: (
+                    m.group(0)
+                    if m.group(0).lower() in ok or re.fullmatch(r"\[(pause [\d.]+m?s|break)\]", m.group(0).lower())
+                    else ""
+                ),
+                line["text"],
+            ),
+        ).strip()
+    words = sum(len(_TAG.sub("", line["text"]).split()) for line in out["lines"])
     out.update(
         words=words, estimated_seconds=round(words / WORDS_PER_SECOND, 1), speakers=speakers, kind=kind, tone=tone
     )
+    if emotion_tags:
+        out["tags"] = tags
     return out

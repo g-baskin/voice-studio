@@ -8,6 +8,8 @@ updated: 2026-10-19
 path: "src/naturalvoice/studio.py"
 language: py
 depends_on:
+  - "[[entities/tag_sounds-module]]"
+  - "[[entities/speech_tags-module]]"
   - "[[audio-module]]"
   - "[[humanize-module]]"
   - "[[entities/tts-module]]"
@@ -15,6 +17,7 @@ depends_on:
   - "[[clone-module]]"
   - "[[studio-api-module]]"
 used_by:
+  - "[[entities/tags_api-module]]"
   - "[[studio-api-module]]"
   - "[[entities/cli-main]]"
 last_commit_hash: "35c85ddcc30466e8280841dbdfaf7ceb0b22fcba"

@@ -32,7 +32,7 @@ panel on the right that stays in view while you scroll. Narrower windows show on
 ## Write a script for me
 A collapsible card above the script. Fields: topic, details (one point per line), type, tone, length (15/30/60/90 s
 quick buttons or 10–300 s), up to 4 speakers (dialogue defaults to Host + Guest), optional call to action and
-audience, and "Use emotion tags" (off by default; tags only sound in cloned voices). Backend: `/api/scriptgen`.
+audience, and "Use emotion tags" (off by default; each cast voice gets only the tags it can perform). Backend: `/api/scriptgen`.
 - The status line says which engine will write: your language model (and via what), or the **built-in outline
   writer**, which is a template that arranges your points, not an AI (set OPENAI_API_KEY or run Ollama for fully
   written scripts). With a model connected the Studio asks for `mode: auto`; otherwise `template`.
@@ -84,13 +84,13 @@ changes until you press **Apply**; every slider stays editable afterwards.
   surprised → Excited +0.5 st, laughing → Excited, sad → Soft 0.93× −0.5 st; warm/excited/energetic/calm/serious
   map to their presets. Only the first emotion picks the preset; others are reported as ignored.
 
-## Emotion tags for cloned voices
-When a line uses a `clone:` voice and `GET /api/clone/status` lists `emotion_tags`, a row of quick-insert buttons
-puts the tag at the cursor. Those tags are not warned about and are passed to the clone engine unchanged
-(it voices the 9 supported tags and strips others). Captions leave tags out: they are sounds, not words.
-Measured (clone made from an 8.6 s Kokoro reference): "Well, that is funny." 1.82 s; "Well, [chuckle] that is
-funny." 2.36 s (+0.54 s for the chuckle), no errors, caption "Well, that is funny.". On
-stock voices `[tags]` other than pause/break are still read as text with a warning.
+## Speech tags
+Type tags such as `[laugh]`, `[whisper]`, `[um]` or `[beat]` in a line, or click **Tags** under the line to open the
+picker: a searchable list grouped into sounds, delivery, timing, hesitations and next word. Tags the line's voice
+can't perform are greyed out with the reason. Every tag is performed or removed with a warning; none is read aloud.
+Cloned voices perform 9 sounds natively; built-in and custom voices get sounds by clone-assist (the first use of a
+sound takes about 30-50 s, then it is cached). Captions leave tags out. Full reference:
+[speech-tags.md](speech-tags.md). Backend: `GET /api/tags?voice=` and `POST /api/tags/preview`.
 
 ## Rewrite for speech
 Per line and for the pasted script. Uses `POST /api/rewrite` (built-in rules; a language model only if
@@ -99,6 +99,12 @@ run Ollama). The result is shown as a word diff (removed in red, added in green)
 **Keep original**. Nothing is overwritten silently. The rule engine keeps `[tags]` itself; the Studio also checks,
 and if any rewrite (e.g. a language model) changed a tag, it rewrites only the text between tags and keeps every tag
 exactly (defence in depth).
+
+**Natural speech** (Off, Subtle, Conversational) lets the rewrite add a few hesitations, breaths and beats
+(`rewrite.naturalize`). Subtle adds at most about 1 per 100 words, Conversational about 3, placed at sentence or clause boundaries before a new point,
+never inside names, numbers or quotes and never next to another tag. Breaths go only at paragraph starts or
+before long sentences. Conversational may also add `[chuckle]` or `[sigh]`.
+Additions appear in the diff like any other change.
 
 ## Fit to time (ads, dubbing)
 - **Project target** (15 / 30 / 60 s or custom): total file length, including head and tail silence. Order:
@@ -150,7 +156,8 @@ Also listed under "Keyboard shortcuts" on the page.
 |---|---|
 | `[pause 1.5s]`, `[pause 300ms]` | Silence of that length, clamped to 0.1–10 s (with a warning) |
 | `[break]` | Paragraph pause (1.2 s) |
-| anything else in `[...]` | Read as text, and a warning is shown. Never silently dropped |
+| speech tags (`[laugh]`, `[whisper]`, `[um]`...) | Performed; see [speech-tags.md](speech-tags.md) |
+| unknown or unavailable tags | Removed, and a warning names them. Never read aloud |
 
 ## Delivery presets
 Kokoro has no emotion control, so presets are honest combinations of speed, pitch, pause length, gain and EQ:

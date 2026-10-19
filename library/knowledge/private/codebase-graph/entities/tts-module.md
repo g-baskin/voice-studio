@@ -8,10 +8,12 @@ updated: 2026-10-19
 path: "src/naturalvoice/tts.py"
 language: py
 depends_on:
+  - "[[entities/speech_tags-module]]"
   - "[[entities/humanize-module]]"
   - "[[entities/voices-module]]"
   - "[[entities/clone-module]]"
 used_by:
+  - "[[entities/tag_sounds-module]]"
   - "[[entities/cli-main]]"
   - "[[entities/server-app]]"
   - "[[entities/studio-module]]"

@@ -11,6 +11,11 @@ Run `scripts/setup_media_engine.sh` explicitly. It installs a separate Python 3.
 The main and Chatterbox environments are not changed. FFmpeg is required. Cloned speech previews
 also require the existing Chatterbox installation (`scripts/setup_clone_engine.sh`).
 
+Optional offline speech recognition (used by tests to prove speech tags such as `[laugh]` are never
+read aloud): `scripts/setup_media_engine.sh --asr` additionally downloads the NeMo Parakeet TDT 110M
+int8 transducer (about 103 MB archive, SHA-256 pinned) into `engines/media/models/asr-*`. Without it,
+ASR tests skip. Python callers use `sample_library.transcribe(path)`; tests use `tests/asr_helpers.py`.
+
 CPU packages: sherpa-onnx 1.13.8, sherpa-onnx-core 1.13.8, numpy 2.2.6, yt-dlp 2026.8.19.
 Models are from the k2-fsa/sherpa-onnx GitHub release assets:
 

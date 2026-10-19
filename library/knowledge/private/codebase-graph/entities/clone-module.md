@@ -13,6 +13,7 @@ depends_on:
   - "[[entities/humanize-module]]"
   - "[[entities/chatterbox_worker-main]]"
 used_by:
+  - "[[entities/tag_sounds-module]]"
   - "[[entities/clone_api-module]]"
   - "[[entities/studio-module]]"
 last_commit_hash: "0a207b37dc9809791194e8b796c9113351ebfb6e"

@@ -28,7 +28,6 @@ let job = null;
 let captions = [];
 const previews = new Map(); // line id -> object URL
 let myStyles = [];
-let cloneTags = [];
 let rewriteStatus = null;
 
 function el(tag, attrs = {}, ...kids) {
@@ -321,36 +320,149 @@ function noteBox(line, i) {
   );
 }
 
-function tagRow(line, i, ta) {
-  const box = el('div', { class: 'row', style: 'margin-top:6px' });
-  if (!line.voice.startsWith('clone:') || !cloneTags.length) {
-    box.hidden = true;
-    return box;
-  }
-  box.append(el('span', { class: 'hint', text: 'Insert emotion:' }));
-  for (const t of cloneTags) {
-    box.append(
-      el('button', {
-        type: 'button',
-        class: 'btn secondary small',
-        text: `[${t}]`,
-        'aria-label': `Insert [${t}] into line ${i + 1}`,
-        on: {
-          click: () => {
-            const a = ta.selectionStart ?? ta.value.length,
-              b = ta.selectionEnd ?? a;
-            const pre = ta.value.slice(0, a),
-              ins = (pre && !/\s$/.test(pre) ? ' ' : '') + `[${t}] `;
-            ta.value = pre + ins + ta.value.slice(b);
-            ta.focus();
-            ta.selectionStart = ta.selectionEnd = a + ins.length;
-            ta.dispatchEvent(new Event('input'));
-          },
-        },
+const TAG_GROUPS = [
+  ['sound', 'Sounds'],
+  ['delivery', 'Delivery'],
+  ['timing', 'Timing'],
+  ['hesitation', 'Hesitations'],
+  ['word', 'Word'],
+];
+/** @type {Map<string, Promise<any>>} */
+const tagCatalogs = new Map();
+/** Known tag names (ids + aliases, lower-case) from the first catalog loaded. */
+let knownTags = null;
+function tagCatalog(voice) {
+  if (!tagCatalogs.has(voice))
+    tagCatalogs.set(
+      voice,
+      fetch('/api/tags?voice=' + encodeURIComponent(voice)).then((r) => {
+        if (!r.ok) throw new Error(`Couldn't load tags (${r.status}).`);
+        return r.json();
       }),
     );
-  }
-  return box;
+  const p = tagCatalogs.get(voice);
+  p.then((c) => {
+    if (!knownTags) knownTags = new Set(c.tags.flatMap((t) => [t.id, ...t.aliases].map((n) => n.toLowerCase())));
+  }).catch(() => tagCatalogs.delete(voice));
+  return p;
+}
+
+function insertTag(ta, id) {
+  const a = ta.selectionStart ?? ta.value.length,
+    b = ta.selectionEnd ?? a;
+  const pre = ta.value.slice(0, a),
+    ins = (pre && !/\s$/.test(pre) ? ' ' : '') + `[${id}] `;
+  ta.value = pre + ins + ta.value.slice(b);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = a + ins.length;
+  ta.dispatchEvent(new Event('input'));
+}
+
+function tagPicker(line, i, ta, opener) {
+  const lid = `tags-${line.id}`;
+  const panel = el('div', { class: 'tagpick', id: lid, hidden: true });
+  const search = el('input', {
+    type: 'search',
+    placeholder: 'Search tags…',
+    'aria-label': `Search tags for line ${i + 1}`,
+    'aria-controls': `${lid}-list`,
+    autocomplete: 'off',
+  });
+  const list = el('div', { id: `${lid}-list`, role: 'listbox', 'aria-label': 'Speech tags', class: 'tagpick-list' });
+  const msg = el('p', { class: 'hint', role: 'status' });
+  panel.append(search, msg, list);
+  let opts = [];
+  let cur = -1;
+  const setCur = (k) => {
+    opts.forEach((o, j) => o.setAttribute('aria-selected', String(j === k)));
+    cur = k;
+    if (opts[k]) {
+      search.setAttribute('aria-activedescendant', opts[k].id);
+      opts[k].scrollIntoView({ block: 'nearest' });
+    } else search.removeAttribute('aria-activedescendant');
+  };
+  const close = (refocus) => {
+    panel.hidden = true;
+    opener.setAttribute('aria-expanded', 'false');
+    if (refocus) ta.focus();
+  };
+  const choose = (o) => {
+    if (!o || o.getAttribute('aria-disabled') === 'true') return;
+    close(false);
+    insertTag(ta, o.dataset.tag);
+  };
+  const draw = (cat) => {
+    const q = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    opts = [];
+    for (const [key, name] of TAG_GROUPS) {
+      const tags = cat.tags.filter(
+        (t) =>
+          t.category === key &&
+          (!q || [t.id, t.label, t.description, ...t.aliases].some((s) => s.toLowerCase().includes(q))),
+      );
+      if (!tags.length) continue;
+      const gid = `${lid}-g-${key}`;
+      const grp = el(
+        'div',
+        { role: 'group', 'aria-labelledby': gid },
+        el('p', { class: 'tagpick-group', id: gid, text: name }),
+      );
+      for (const t of tags) {
+        const o = el(
+          'div',
+          {
+            role: 'option',
+            id: `${lid}-o-${opts.length}`,
+            class: 'tagpick-opt',
+            'data-tag': t.id,
+            'aria-disabled': String(!t.available),
+            'aria-selected': 'false',
+            on: { click: () => choose(o), mousedown: (e) => e.preventDefault() },
+          },
+          el('span', { class: 'tagpick-label' }, el('code', { text: `[${t.id}]` }), ' ', t.label),
+          el('span', { class: 'tagpick-desc', text: t.available ? t.description : t.how }),
+        );
+        opts.push(o);
+        grp.append(o);
+      }
+      list.append(grp);
+    }
+    msg.textContent = opts.length ? '' : 'No tags match.';
+    setCur(opts.findIndex((o) => o.getAttribute('aria-disabled') !== 'true'));
+  };
+  let cat = null;
+  search.addEventListener('input', () => cat && draw(cat));
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close(false);
+      opener.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (opts.length) setCur((cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      choose(opts[cur]);
+    }
+  });
+  opener.setAttribute('aria-expanded', 'false');
+  opener.setAttribute('aria-controls', lid);
+  opener.addEventListener('click', async () => {
+    if (!panel.hidden) return close(true);
+    panel.hidden = false;
+    opener.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    search.focus();
+    msg.textContent = 'Loading tags…';
+    try {
+      cat = await tagCatalog(line.voice);
+      draw(cat);
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  });
+  return panel;
 }
 
 function wordDiff(a, b) {
@@ -398,6 +510,13 @@ function openRewrite(panel, getText, setText, opener) {
   for (const t of (rewriteStatus && rewriteStatus.tones) || ['natural'])
     tone.append(el('option', { value: t, text: t }));
   const conv = el('input', { type: 'checkbox' });
+  const natural = el('select', { 'aria-label': 'Natural speech' });
+  for (const [v, t] of [
+    ['off', 'Off'],
+    ['subtle', 'Subtle'],
+    ['conversational', 'Conversational'],
+  ])
+    natural.append(el('option', { value: v, text: t }));
   const go = el('button', { type: 'button', class: 'btn small', text: 'Show rewrite' });
   const close = el('button', {
     type: 'button',
@@ -430,6 +549,7 @@ function openRewrite(panel, getText, setText, opener) {
               mode: useLlm.checked ? 'llm' : 'rules',
               tone: tone.value,
               conversational: conv.checked,
+              natural: natural.value,
             }),
           }).then(async (r) => {
             if (!r.ok) {
@@ -524,6 +644,7 @@ function openRewrite(panel, getText, setText, opener) {
         { class: 'row' },
         el('label', {}, conv, ' Make it conversational'),
         el('label', {}, useLlm, ' Use a language model'),
+        el('label', {}, 'Natural speech ', natural),
         tone,
         go,
         close,
@@ -580,7 +701,14 @@ function lineWarnings(text) {
     if (p) {
       const s = Number(p[1]) / ((p[2] || '').toLowerCase() === 'ms' ? 1000 : 1);
       if (s < 0.1 || s > 10) w.push(`[${b}] will be clamped to 0.1–10 s.`);
-    } else if (b.toLowerCase() !== 'break') w.push(`[${b}] isn't a known tag, so it will be read aloud.`);
+    } else {
+      const n = b
+        .toLowerCase()
+        .replace(/[\s_]+/g, ' ')
+        .replace(/^\//, '');
+      if (!['break', 'normal', 'neutral', 'reset', 'default'].includes(n) && knownTags && !knownTags.has(n))
+        w.push(`[${b}] isn't a known tag, so it will be removed.`);
+    }
   }
   return w.join(' ');
 }
@@ -766,6 +894,12 @@ function card(line, i) {
   const c = el('article', { class: 'linecard', 'data-id': line.id, 'aria-label': `Line ${i + 1}` });
   const tid = `text-${line.id}`;
   const warn = el('p', { class: 'warn', text: lineWarnings(line.text) });
+  if (!knownTags)
+    tagCatalog(line.voice)
+      .then(() => {
+        warn.textContent = lineWarnings(ta.value);
+      })
+      .catch(() => {});
   const err = el('p', { class: 'err', role: 'alert' });
   const ta = el('textarea', { id: tid, maxlength: '5000', placeholder: 'What this line says…' });
   ta.value = line.text;
@@ -804,6 +938,9 @@ function card(line, i) {
     audio.hidden = false;
   }
   const prev = btn('▶ Preview', `Preview line ${i + 1}`, () => {});
+  const tagsBtn = btn('Tags', `Insert a speech tag into line ${i + 1}`, () => {});
+  tagsBtn.setAttribute('aria-haspopup', 'listbox');
+  const picker = tagPicker(line, i, ta, tagsBtn);
 
   const takeBox = lineTakeControls(line, i, audio, err);
   const tgtId = `target-${line.id}`;
@@ -856,6 +993,7 @@ function card(line, i) {
         btn('↓', `Move line ${i + 1} down`, () => {
           if (move(state.lines.indexOf(line), 1)) renderLines(line.id, '[aria-label$="down"]');
         }),
+        tagsBtn,
         btn('Duplicate', `Duplicate line ${i + 1}`, () => {
           const n = { ...line, id: uid() };
           state.lines.splice(state.lines.indexOf(line) + 1, 0, n);
@@ -876,6 +1014,7 @@ function card(line, i) {
       ),
     ),
     ta,
+    picker,
     warn,
     el('div', { class: 'row', style: 'margin:8px 0' }, spk, vs, ds, prev),
     dHint,
@@ -891,7 +1030,6 @@ function card(line, i) {
     timeField(line),
     extrasRow(line, i, ta, err),
     noteBox(line, i),
-    tagRow(line, i, ta),
     takeBox,
     audio,
     err,
@@ -1254,6 +1392,7 @@ async function genRun() {
     audience: $('gen-audience').value.trim(),
     mode: llm ? 'auto' : 'template',
     emotion_tags: $('gen-tags').checked,
+    voices: [...new Set(Object.values(state.cast).concat(Object.values(gen.cast)))].filter(Boolean).slice(0, 8),
   };
   gen.ctrl = new AbortController();
   genBusy(true);
@@ -1908,10 +2047,6 @@ async function refreshRecent() {
     fetch('/api/rewrite/status').then((r) => (r.ok ? r.json() : null)),
   ]);
   if (side[0].status === 'fulfilled') myStyles = side[0].value.styles || [];
-  if (side[1].status === 'fulfilled' && Array.isArray(side[1].value.emotion_tags))
-    cloneTags = side[1].value.emotion_tags
-      .map((t) => String(t).replace(/^\[|\]$/g, ''))
-      .filter((t) => /^[a-z][a-z _-]{0,30}$/i.test(t));
   if (side[2].status === 'fulfilled') rewriteStatus = side[2].value;
   try {
     const r = await fetch('/api/voices');

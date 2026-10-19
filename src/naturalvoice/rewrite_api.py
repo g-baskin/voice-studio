@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -16,11 +18,13 @@ class Body(BaseModel):
     tone: str = "natural"
     conversational: bool = False
     instruction: str = Field(default="", max_length=300)
+    natural: Literal["off", "subtle", "conversational"] = "off"
+    seed: int = 0
 
 
 @router.get("/status")
 def status():
-    return {"rules": True, "llm": llm.status(), "tones": list(rewrite.TONES)}
+    return {"rules": True, "llm": llm.status(), "tones": list(rewrite.TONES), "natural": list(rewrite.NATURAL_LEVELS)}
 
 
 @router.post("")
@@ -29,8 +33,8 @@ def run(body: Body):
         raise HTTPException(400, "Mode must be rules or llm.")
     try:
         if body.mode == "rules":
-            return rewrite.rule_rewrite(body.text, body.conversational)
-        return rewrite.llm_rewrite(body.text, body.tone, body.instruction)
+            return rewrite.rule_rewrite(body.text, body.conversational, body.natural, body.seed)
+        return rewrite.llm_rewrite(body.text, body.tone, body.instruction, body.natural)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except RuntimeError as e:

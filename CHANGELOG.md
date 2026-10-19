@@ -24,7 +24,24 @@ all entries below describe unreleased source, not historical releases.
   theme with the switch in the sidebar; the choice is remembered in that browser and applied before the page
   appears, so there is no flash of the wrong theme.
 
+- A speech tag library: 56 tags (sounds, delivery, timing, hesitations and next-word stress) with 193 accepted
+  spellings, written as `[laugh]`, `[whisper]`, `[um]`, `[beat]` and so on. Delivery tags last to the end of the
+  sentence, close with `[/tag]` or reset with `[normal]`, and stack. Cloned voices perform 9 sounds natively;
+  built-in and custom voices get them through a private, cached cloned copy (the first use takes about 30-50 s).
+  Breaths are synthesised and `[whisper]` produces a real whisper. Tags also work in Clean text-to-voice; the
+  ElevenLabs and OpenAI engines strip them. See `docs/speech-tags.md`.
+- A searchable **Tags** picker under each Studio line, with tags the voice can't perform greyed out, and a
+  **Tags** tab in Voice Lab to hear every tag in any voice.
+- A **Natural speech** option (Off, Subtle, Conversational) in Rewrite for speech that adds a few hesitations,
+  breaths and beats at research-based densities, and per-voice tag lists for the AI script writer.
+- An optional offline speech recogniser (`scripts/setup_media_engine.sh --asr`, one model download, no new
+  packages) that lets the tests prove no tag is ever read aloud.
+
 ### Changed
+
+- Unknown or unavailable `[tags]` are now removed with a warning instead of being read aloud.
+- `[pause]`, `[break]` and timing tags are now exact: the voice's trailing silence is trimmed before the pause.
+- The `[uh]` hesitation is spoken as "uh..." so it is no longer heard as "a".
 
 - A new desktop look across all pages: a warm, dark-first design with a soft amber accent, shared by Clean,
   Studio, Voice Lab and Sample collections.

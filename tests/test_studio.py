@@ -41,10 +41,11 @@ def test_pause_and_unknown_tags():
     segs, warn = st.parse_inline("One. [pause 1.5s] Two [break] three [whisper] four [pause 20s] five [pause 300ms]")
     pauses = [v for k, v in segs if k == "pause"]
     assert pauses == [1.5, st.BREAK_SECONDS, 10.0, 0.3]
-    assert any("[whisper]" in w and "Unknown" in w for w in warn)
     assert any("outside" in w for w in warn)
-    # unknown tag is kept as text, not eaten
-    assert any("[whisper]" in str(v) for k, v in segs if k == "text")
+    segs, warn = st.parse_inline("Two [wobble] three")
+    assert any("[wobble]" in w and "Unknown" in w for w in warn)
+    # unknown tags are removed, never read aloud
+    assert not any("[" in str(v) for k, v in segs if k == "text")
 
 
 def test_dictionary_whole_word_case_insensitive():
@@ -479,8 +480,8 @@ def test_note_parser_emotions_stock_vs_clone():
 def test_clone_tags_pass_through_without_warning():
     segs, warn = st.parse_inline("Well [chuckle] okay.", frozenset({"chuckle"}))
     assert warn == [] and "".join(segment[1] for segment in segs if segment[0] == "text") == "Well [chuckle] okay."
-    _, warn = st.parse_inline("Well [chuckle] okay.")
-    assert warn  # stock voices: still warned
+    segs, warn = st.parse_inline("Well [chuckle] okay.")
+    assert "[" not in "".join(segment[1] for segment in segs if segment[0] == "text")  # stock: sound, not text
 
 
 def test_style_capture_and_render_by_value():

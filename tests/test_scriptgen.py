@@ -1,3 +1,4 @@
+import re
 import json
 
 import pytest
@@ -88,3 +89,53 @@ def test_api():
     assert c.post("/api/scriptgen", json={"topic": "x", "kind": "poem"}).status_code == 400
     assert c.post("/api/scriptgen", json={"topic": "x", "mode": "llm"}).status_code == 503
     assert c.post("/api/scriptgen", json={"topic": "x", "speakers": list("abcde")}).status_code == 422
+
+
+def test_tag_allow_lists():
+    assert len(sg.CLONE_SOUND_TAGS) == 9 and sg.CLONE_TAGS == sg.CLONE_SOUND_TAGS
+    assert sg.allowed_tags(["clone:abc"]) == sg.CLONE_SOUND_TAGS
+    stock = sg.allowed_tags(["af_heart"])
+    assert {"[beat]", "[whisper]", "[excited]", "[um]", "[laugh]"} <= set(stock)
+    assert sg.allowed_tags() == stock and sg.allowed_tags(["af_heart", "clone:x"]) == sg.CLONE_SOUND_TAGS
+
+
+def test_template_sprinkles_tags_only_when_on():
+    off = sg.generate("Tea", "hot; fresh; local", "ad", "friendly", 30)
+    assert not any("[" in line["text"] for line in off["lines"]) and "tags" not in off
+    on = sg.generate("Tea", "hot; fresh; local", "ad", "friendly", 30, emotion_tags=True)
+    tags = [t for line in on["lines"] for t in re.findall(r"\[[^\]]+\]", line["text"])]
+    assert 1 <= len(tags) <= 2 and set(tags) <= set(on["tags"])
+    clone = sg.generate("Tea", "hot", "ad", "funny", 30, emotion_tags=True, voices=["clone:v1"])
+    tags = [t for line in clone["lines"] for t in re.findall(r"\[[^\]]+\]", line["text"])]
+    assert tags == ["[laugh]"]
+
+
+def test_llm_prompt_and_filter_follow_voices(monkeypatch):
+    monkeypatch.setattr(rewrite, "llm_available", lambda: {"available": True, "via": "test"})
+    seen = {}
+
+    def fake(system, user, temperature=0.4, timeout=90):
+        seen["system"] = system
+        return json.dumps({"lines": [{"speaker": "Narrator", "text": "Hi [whisper] there [sigh] [pause 1s] ok."}]})
+
+    monkeypatch.setattr(rewrite, "chat", fake)
+    out = sg.generate("t", "b", emotion_tags=True, voices=["clone:a"])
+    assert "[whisper]" not in seen["system"] and "[clear throat]" in seen["system"]
+    assert out["lines"][0]["text"] == "Hi there [sigh] [pause 1s] ok."
+    out = sg.generate("t", "b", emotion_tags=True, voices=["af_heart"])
+    assert "[whisper]" in seen["system"] and "[whisper]" in out["lines"][0]["text"]
+    r = TestClient(server.app).post("/api/scriptgen", json={"topic": "x", "emotion_tags": True, "voices": ["clone:a"]})
+    assert r.status_code == 200 and r.json()["tags"] == sg.CLONE_SOUND_TAGS
+
+
+def test_llm_tags_stripped_when_emotion_tags_off(monkeypatch):
+    monkeypatch.setattr(rewrite, "llm_available", lambda: {"available": True, "via": "test"})
+    monkeypatch.setattr(
+        rewrite,
+        "chat",
+        lambda *a, **k: json.dumps(
+            {"lines": [{"speaker": "Narrator", "text": "Hi [bogus] [sigh] [pause 1s] there [break] ok."}]}
+        ),
+    )
+    out = sg.generate("t", "b", emotion_tags=False, voices=["af_heart"])
+    assert out["lines"][0]["text"] == "Hi [pause 1s] there [break] ok."

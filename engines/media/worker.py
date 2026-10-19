@@ -104,8 +104,51 @@ def analyze(path: Path, clean: bool, speakers: int) -> dict:
     return {"duration": duration, "segments": segments}
 
 
+ASR_FILES = ("asr-encoder.int8.onnx", "asr-decoder.int8.onnx", "asr-joiner.int8.onnx", "asr-tokens.txt")
+
+
+def transcribe(path: Path) -> dict:
+    """Offline English ASR (any mono/stereo PCM16 WAV up to 120 s) with per-word start times."""
+    if not all((MODELS / name).is_file() for name in ASR_FILES):
+        raise ValueError("Speech recognition model is unavailable. Run scripts/setup_media_engine.sh --asr.")
+    with wave.open(str(path), "rb") as src:
+        if src.getsampwidth() != 2:
+            raise ValueError("Expected PCM16 audio.")
+        rate, channels = src.getframerate(), src.getnchannels()
+        if src.getnframes() > 121 * rate:
+            raise ValueError("Media window exceeds 120 seconds.")
+        data = np.frombuffer(src.readframes(src.getnframes()), dtype="<i2").reshape(-1, channels)
+    mono = np.ascontiguousarray(data.astype(np.float32).mean(axis=1) / 32768)
+    recognizer = sherpa.OfflineRecognizer.from_transducer(
+        encoder=str(MODELS / ASR_FILES[0]),
+        decoder=str(MODELS / ASR_FILES[1]),
+        joiner=str(MODELS / ASR_FILES[2]),
+        tokens=str(MODELS / ASR_FILES[3]),
+        model_type="nemo_transducer",
+        num_threads=2,
+        provider="cpu",
+    )
+    stream = recognizer.create_stream()
+    stream.accept_waveform(rate, mono)
+    recognizer.decode_stream(stream)
+    result = stream.result
+    # SentencePiece tokens: a leading "▁" (or a space) starts a new word.
+    words: list[dict] = []
+    for token, start in zip(result.tokens, result.timestamps, strict=False):
+        piece = token.replace("▁", " ")
+        if piece.startswith(" ") or not words:
+            words.append({"word": piece.strip(), "start": round(float(start), 3)})
+        else:
+            words[-1]["word"] += piece
+    words = [w for w in words if w["word"]]
+    return {"duration": round(len(mono) / rate, 3), "text": result.text.strip(), "words": words}
+
+
 def main() -> None:
     request = json.loads(sys.stdin.readline(8192))
+    if request.get("op") == "transcribe":
+        print(json.dumps(transcribe(Path(request["path"])), allow_nan=False))
+        return
     result = analyze(Path(request["path"]), bool(request["separate"]), int(request["speakers"]))
     print(json.dumps(result, allow_nan=False))
 

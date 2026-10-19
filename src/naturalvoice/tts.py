@@ -117,10 +117,23 @@ def speak(
     engine: str = "kokoro",
     humanize: bool = True,
     settings: hz.Settings | None = None,
+    tags: bool = True,
 ) -> tuple[np.ndarray, int]:
+    """`tags`: perform inline [tags] (Kokoro/clone via the Studio line renderer; stripped for cloud engines)."""
     if engine == "kokoro" and voice.startswith("clone:"):
         engine = "clone"
-    if engine == "clone":
+    from . import speech_tags
+
+    if tags and engine in ("elevenlabs", "openai"):
+        text, _ = speech_tags.strip_tags(text)
+    if tags and engine in ("kokoro", "clone") and speech_tags.TAG.search(text):
+        from . import studio
+
+        line = studio.new_line(text, voice)
+        line["speed"] = speed
+        audio, _ = studio.render_line(line)
+        sr = studio.SR
+    elif engine == "clone":
         try:
             from . import clone
         except ImportError as e:

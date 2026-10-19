@@ -17,23 +17,23 @@ served there.
 
 | Nodes | Count |
 |---|---|
-| class | 31 |
-| function | 347 |
-| module | 29 |
+| class | 33 |
+| function | 389 |
+| module | 32 |
 | page | 4 |
 | process | 3 |
-| route | 70 |
+| route | 72 |
 | script | 7 |
 
 | Edges | Count |
 |---|---|
-| calls | 196 |
-| defines | 378 |
-| imports | 73 |
+| calls | 219 |
+| defines | 422 |
+| imports | 85 |
 | loads | 9 |
-| requests | 66 |
+| requests | 69 |
 | runs | 3 |
-| serves | 70 |
+| serves | 72 |
 | spawns | 3 |
 
 ## Modules, engine processes and web assets
@@ -91,6 +91,7 @@ flowchart LR
   server --> sample_library_api
   server --> scriptgen_api
   server --> studio_api
+  server --> tags_api
   server --> tts
   server --> voicelab_api
   server --> voices
@@ -98,14 +99,25 @@ flowchart LR
   studio --> audio
   studio --> clone
   studio --> humanize
+  studio --> speech_tags
   studio --> studio_api
+  studio --> tag_sounds
   studio --> tts
   studio --> voices
   studio_api --> audio
   studio_api --> server
   studio_api --> studio
+  tag_sounds --> clone
+  tag_sounds --> tts
+  tag_sounds --> voices
+  tags_api --> clone
+  tags_api --> sample_library_api
+  tags_api --> speech_tags
+  tags_api --> studio
   tts --> clone
   tts --> humanize
+  tts --> speech_tags
+  tts --> studio
   tts --> voices
   voicelab --> audio
   voicelab --> tts

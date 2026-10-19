@@ -137,6 +137,8 @@
       sel.value = keep;
       renderLibrary();
       fillMixSelects();
+      fillTagVoices();
+      loadTags();
     } catch (e) {
       say(libStatus, e.message, true);
     }
@@ -666,6 +668,109 @@
   });
 
   $('goClone').addEventListener('click', () => showTab($('tab-clone'), true));
+
+  // ---------------------------------------------------------------- speech tags
+  const TAG_GROUPS = [
+    ['sound', 'Sounds'],
+    ['delivery', 'Delivery'],
+    ['timing', 'Timing'],
+    ['hesitation', 'Hesitations'],
+    ['word', 'Word'],
+  ];
+  let tagCat = null;
+  let tagUrl = '';
+  function fillTagVoices() {
+    const sel = $('tagVoice'),
+      keep = sel.value || 'af_heart';
+    sel.replaceChildren(...voices.map((v) => el('option', { value: v.id, text: v.name + ' (' + v.id + ')' })));
+    sel.value = voices.some((v) => v.id === keep) ? keep : voices.length ? voices[0].id : '';
+  }
+  async function loadTags() {
+    const v = $('tagVoice').value || 'af_heart';
+    say($('tagStatus'), 'Loading tags…');
+    try {
+      tagCat = await call('/api/tags?voice=' + encodeURIComponent(v)).then((r) => r.json());
+      renderTags();
+    } catch (e) {
+      say($('tagStatus'), e.message, true);
+    }
+  }
+  function renderTags() {
+    if (!tagCat) return;
+    const q = $('tagSearch').value.trim().toLowerCase();
+    const box = $('tagList');
+    box.replaceChildren();
+    let n = 0;
+    for (const [key, name] of TAG_GROUPS) {
+      const tags = tagCat.tags.filter(
+        (t) =>
+          t.category === key &&
+          (!q || [t.id, t.label, t.description, ...t.aliases].some((s) => s.toLowerCase().includes(q))),
+      );
+      if (!tags.length) continue;
+      n += tags.length;
+      const ul = el('ul', { class: 'tagitems' });
+      for (const t of tags) {
+        const play = el('button', {
+          type: 'button',
+          class: 'btn secondary small',
+          text: '▶ Play',
+          'aria-label': 'Play ' + t.label,
+        });
+        if (!t.available) play.disabled = true;
+        play.addEventListener('click', () => playTag(t, play));
+        ul.append(
+          el(
+            'li',
+            { class: 'tagitem' + (t.available ? '' : ' off'), 'data-tag': t.id },
+            el(
+              'div',
+              {},
+              el('code', { text: '[' + t.id + ']' }),
+              ' ',
+              el('strong', { text: t.label }),
+              ' — ',
+              t.description,
+            ),
+            play,
+            el('div', { class: 'ex', text: 'Example: ' + t.example }),
+            el('div', { class: 'how', text: (t.available ? 'Available: ' : '') + t.how }),
+          ),
+        );
+      }
+      box.append(el('section', { class: 'taggroup' }, el('h3', { text: name }), ul));
+    }
+    say($('tagStatus'), n ? n + ' tags' : 'No tags match.');
+  }
+  async function playTag(t, btn) {
+    btn.disabled = true;
+    btn.textContent = 'Rendering…';
+    say(
+      $('tagStatus'),
+      'Rendering [' + t.id + ']…' + (t.category === 'sound' ? ' Sounds can take about 30 s the first time.' : ''),
+    );
+    try {
+      const r = await call('/api/tags/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voice: $('tagVoice').value || 'af_heart', tag: t.id }),
+      });
+      if (tagUrl) URL.revokeObjectURL(tagUrl);
+      tagUrl = URL.createObjectURL(await r.blob());
+      const a = $('tagAudio');
+      a.src = tagUrl;
+      a.hidden = false;
+      a.play().catch(() => {});
+      say($('tagStatus'), 'Playing [' + t.id + '].');
+    } catch (e) {
+      say($('tagStatus'), e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Play';
+    }
+  }
+  $('tagVoice').addEventListener('change', loadTags);
+  $('tagSearch').addEventListener('input', renderTags);
 
   // ---------------------------------------------------------------- clone fallback
   window.addEventListener('load', () => {

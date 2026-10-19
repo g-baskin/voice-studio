@@ -22,6 +22,10 @@ Voice vector — The numerical Kokoro representation that determines a voice's c
 
 Voice recipe — The weighted source voices and character controls used to construct a custom voice. Not the rendered audio or the resulting voice vector.
 
+Speech tag — A square-bracket instruction in script text, such as `[laugh]` or `[whisper]`, that is performed (or removed with a warning) and never read aloud. Avoid: emotion tag for the whole library (native cloning-engine sounds are a subset).
+
+Clone-assist — Performing a sound for a stock or custom voice by making a private, cached cloned copy of it for the cloning engine. The private copy is not a cloned voice and never appears in the voice library.
+
 Voice matching — Approximating a recording's timbre within the stock-voice space. Does not reproduce all of the speaker's accent, rhythm or identity; it is not cloning.
 
 Voice conversion — Re-voicing an existing performance in a cloned voice's timbre while retaining its timing and delivery. “Voice changer” is the user-facing feature name.

@@ -21,6 +21,7 @@ class Brief(BaseModel):
     audience: str = Field(default="", max_length=200)
     mode: str = "auto"  # auto | llm | template
     emotion_tags: bool = False
+    voices: list[str] = Field(default_factory=list, max_length=8)  # target voice ids; "clone:..." = cloned
 
 
 @router.get("/status")
@@ -31,6 +32,7 @@ def status():
         "tones": scriptgen.TONES,
         "min_seconds": 10,
         "max_seconds": 300,
+        "tags": {"clone": scriptgen.CLONE_SOUND_TAGS, "stock": scriptgen.STOCK_TAGS},
     }
 
 

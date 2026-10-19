@@ -227,7 +227,7 @@ def speak(
 
 
 # Feature routers must be registered before the static mount, which catches everything else.
-from . import clone_api, llm_api, rewrite_api, sample_library_api, scriptgen_api, studio_api, voicelab_api  # noqa: E402
+from . import clone_api, llm_api, rewrite_api, sample_library_api, scriptgen_api, studio_api, tags_api, voicelab_api  # noqa: E402
 
 app.add_middleware(sample_library_api.SampleUploadLimit)
 
@@ -239,6 +239,7 @@ for _r in (
     rewrite_api.router,
     scriptgen_api.router,
     llm_api.router,
+    tags_api.router,
 ):
     app.include_router(_r)
 

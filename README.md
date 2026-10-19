@@ -16,9 +16,12 @@ unless you choose to connect an AI service for script writing.
   help when you don't have a script. ([guide](docs/studio.md))
 - **Voice Lab:** browse 54 built-in voices (star your favourites), design new ones by blending, describe a voice
   in words, or match a recording to the closest blend. ([guide](docs/voicelab.md))
-- **Cloning:** zero-shot voice cloning from 5-60 seconds of audio, emotion tags (`[laugh]`, `[sigh]`...), a
+- **Cloning:** zero-shot voice cloning from 5-60 seconds of audio, a
   voice changer that re-voices your own performance, and cloned speech in Spanish, French, Italian and
   Portuguese. Consent is required. ([guide](docs/cloning.md))
+- **Speech tags:** type `[laugh]`, `[whisper]`, `[um]`, `[beat]` or `[emphasis]` in a line (or pick from the
+  **Tags** list) and the voice performs it: 56 tags across sounds, delivery, timing, hesitations and next-word
+  stress. Tags are never read aloud; unknown ones are removed with a warning. ([guide](docs/speech-tags.md))
 - **Voice sample collections:** import recordings or one public YouTube video, detect speakers locally, save
   approved samples per person, and build new reference versions of a cloned voice without replacing old ones.
   This is reference selection, not model training. ([guide](docs/sample-collections.md))
@@ -139,7 +142,8 @@ the licenses of the models you use before commercial use.
 - Cloning is English-first; other languages use a built-in voice's pronunciation re-voiced as the clone, not
   native multilingual cloning.
 - "Describe a voice" and "Match" work within the 54 built-in voices; they don't generate new voices from scratch.
-- Emotion tags add soft non-speech sounds (breaths, laughs); they are subtle, not acted emotion.
+- Speech tags are approximations: sounds are often subtle, and delivery tags change speed, pitch and level rather
+  than acting out an emotion. The first sound on a built-in or custom voice takes about 30-50 s, then is cached.
 - Everything you create is stored in `data/` (git-ignored). Back it up if it matters.
 
 ## Development

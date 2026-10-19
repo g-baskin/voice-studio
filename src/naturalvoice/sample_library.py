@@ -107,6 +107,37 @@ def installed() -> bool:
     )
 
 
+ASR_FILES = ("asr-encoder.int8.onnx", "asr-decoder.int8.onnx", "asr-joiner.int8.onnx", "asr-tokens.txt")
+
+
+def asr_installed() -> bool:
+    return (ENGINE / ".venv/bin/python").is_file() and all((ENGINE / "models" / n).is_file() for n in ASR_FILES)
+
+
+def transcribe(path: Path) -> dict:
+    """Offline English transcript of a WAV (<=120 s) via the media engine.
+
+    Returns {"duration": s, "text": str, "words": [{"word": str, "start": s}]}.
+    """
+    if not asr_installed():
+        raise RuntimeError("Install speech recognition with scripts/setup_media_engine.sh --asr first.")
+    with tempfile.TemporaryDirectory() as tmp:
+        pcm = Path(tmp) / "speech.wav"
+        data, rate = sf.read(path, dtype="float32")
+        sf.write(pcm, data, rate, subtype="PCM_16")
+        result = subprocess.run(
+            [str(ENGINE / ".venv/bin/python"), str(ENGINE / "worker.py")],
+            input=json.dumps({"op": "transcribe", "path": str(pcm)}),
+            text=True,
+            capture_output=True,
+            timeout=300,
+        )
+    if result.returncode:
+        lines = result.stderr.strip().splitlines()
+        raise RuntimeError(f"Speech recognition failed: {lines[-1] if lines else 'unknown error'}")
+    return json.loads(result.stdout)
+
+
 def youtube_url(value: str) -> str:
     """Only canonical public YouTube video IDs ever reach the downloader."""
     try:
