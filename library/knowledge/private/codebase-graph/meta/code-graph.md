@@ -17,20 +17,20 @@ served there.
 
 | Nodes | Count |
 |---|---|
-| class | 30 |
+| class | 31 |
 | function | 347 |
 | module | 29 |
 | page | 4 |
 | process | 3 |
 | route | 70 |
-| script | 6 |
+| script | 7 |
 
 | Edges | Count |
 |---|---|
 | calls | 196 |
-| defines | 377 |
+| defines | 378 |
 | imports | 73 |
-| loads | 5 |
+| loads | 9 |
 | requests | 66 |
 | runs | 3 |
 | serves | 70 |
@@ -121,9 +121,13 @@ flowchart LR
   engines_chatterbox_worker_py -.-> engines_chatterbox_worker
   engines_media_download_py -.-> engines_media_download
   engines_media_worker_py -.-> engines_media_worker
+  index_html --> shell_js
   index_html --> workflow_js
   samples_html --> samples_js
+  samples_html --> shell_js
+  studio_html --> shell_js
   studio_html --> studio_js
   voicelab_html --> clone_js
+  voicelab_html --> shell_js
   voicelab_html --> voicelab_js
 ```

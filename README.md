@@ -45,6 +45,11 @@ uv run voicestudio serve --open  # opens http://127.0.0.1:8765
 On a Mac you can also double-click **`desktop/Voice Studio.app`**, which starts the engine and opens the app in
 its own window. Stop it with `desktop/Stop Voice Studio.command`.
 
+Every page has a sidebar with **Create** (Studio, Clean) and **Voices** (Voice Lab, Sample collections); on a
+narrow window it becomes a bar across the top. The app follows your system's light or dark setting (dark when there
+is none) until you pick a theme with the switch at the bottom of the sidebar; your choice is remembered in that
+browser.
+
 **Optional: voice cloning** (about 3.3 GB, installed inside the project folder only):
 
 ```sh

@@ -33,7 +33,7 @@ The Chatterbox worker is guarded by a `threading.Lock`, so calls are serialized;
 
 ## Workspaces and routers
 
-The browser pages are static files under `src/naturalvoice/web` (`index.html`, `studio.html`, `voicelab.html`, `samples.html`), mounted at `/` last so routers win (`src/naturalvoice/server.py:229`, `src/naturalvoice/server.py:245`). Clean is implemented directly in `server.py` (`/api/clean`, `/api/jobs/...`, `/api/batch-download`, `server.py:58-203`). The feature routers are registered in this order (`src/naturalvoice/server.py:234-243`):
+The browser pages are static files under `src/naturalvoice/web` (`index.html`, `studio.html`, `voicelab.html`, `samples.html`), mounted at `/` last so routers win (`src/naturalvoice/server.py:229`, `src/naturalvoice/server.py:256`). The mount uses `_AppFiles`, which serves every file with `Cache-Control: no-cache` so browsers revalidate after an update (`server.py:246-253`). The pages share one sidebar shell, design tokens and theme switch; see [`web-ui-architecture.md`](web-ui-architecture.md). Clean is implemented directly in `server.py` (`/api/clean`, `/api/jobs/...`, `/api/batch-download`, `server.py:58-203`). The feature routers are registered in this order (`src/naturalvoice/server.py:234-243`):
 
 | Router | Prefix | Workspace |
 |---|---|---|

@@ -29,6 +29,8 @@ tags:
   - cleanup
 related:
   - "[[concepts/cleanup-processing-pipeline]]"
+  - "[[entities/server-_AppFiles]]"
+  - "[[concepts/web-static-file-caching]]"
 sources: []
 ---
 
@@ -53,7 +55,7 @@ MAX_BYTES = 500 * 1024 * 1024
 - In-memory `jobs` dict and a single-slot semaphore bound processing to one job (`server.py:29-31`).
 - Routes in this file: `GET /api/presets` (`:41-43`), `GET /api/voices` returning ids plus catalog, 503 on `RuntimeError` (`:46-55`), [[entities/server-route-api-clean]], [[entities/server-route-api-jobs]], [[entities/server-route-api-batch-download]], [[entities/server-route-api-speak]].
 - Adds `sample_library_api.SampleUploadLimit` middleware and includes seven feature routers before the static mount (`:230-243`).
-- Mounts `web/` at `/` with `html=True` last, because it catches everything (`:229`, `:245`); see [[entities/web-workflow-module]], [[entities/web-sw-module]].
+- Mounts `web/` at `/` with `html=True` last, because it catches everything (`:229`, `:256`), through [[entities/server-_AppFiles]], which adds `Cache-Control: no-cache` (`:246-253`); see [[entities/web-workflow-module]], [[entities/web-sw-module]], [[concepts/web-static-file-caching]].
 
 ## Connections
 

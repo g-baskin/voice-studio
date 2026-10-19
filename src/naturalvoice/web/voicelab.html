@@ -8,26 +8,33 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121110">
+<script data-theme-boot>try{const t=localStorage.getItem('voicestudio-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="stylesheet" href="app.css">
 <style>
-  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin:0 0 16px; border-bottom:1px solid var(--line); }
-  .tabs button { font:inherit; font-weight:600; background:none; border:0; color:var(--muted); padding:10px 14px; cursor:pointer; border-radius:8px 8px 0 0; }
-  .tabs button[aria-selected="true"] { color:var(--ink); box-shadow:inset 0 -2px 0 var(--accent); }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .row > * { min-width:0; }
   .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px; }
   .filters label, .field { display:flex; flex-direction:column; gap:4px; font-size:.9rem; }
   .field { margin-bottom:12px; }
   .voices { list-style:none; margin:0; padding:0; }
-  .voices li { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); }
+  .voices li { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:12px 12px; margin:0 -12px;
+               border-top:1px solid var(--line); border-radius:var(--radius-sm); transition:background .12s; }
+  .voices li:first-child { border-top-color:transparent; }
+  .voices li:hover { background:var(--raise); border-top-color:transparent; }
+  .voices li:hover + li { border-top-color:transparent; }
+  .voices li > .row { opacity:.85; transition:opacity .12s; }
+  .voices li:hover > .row, .voices li:focus-within > .row { opacity:1; }
+  .voices .btn:not(.secondary):not(.danger) { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-line); box-shadow:none; }
+  .voices .btn:not(.secondary):not(.danger):hover { background:var(--accent); color:var(--accent-ink); }
+  .filters label > input, .filters label > select { font-weight:400; }
   .voices .who { min-width:0; overflow-wrap:anywhere; }
-  .voices .who strong { display:inline; }
-  .voices .who .hint { display:block; margin-top:2px; }
-  .tag { display:inline-block; font-size:.78rem; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin:2px 4px 0 0; }
-  .star { vertical-align:middle; background:none; border:0; font-size:1.25rem; line-height:1; cursor:pointer; color:var(--muted); padding:2px 6px; margin-right:4px; border-radius:6px; }
-  .star.on { color:var(--warn); }
-  .star:hover { color:var(--ink); }
-  .btn.small { padding:6px 10px; font-size:.9rem; }
+  .voices .who strong { display:inline; font-weight:600; font-size:14px; }
+  .voices .who .hint { display:block; margin-top:1px; font-family:var(--mono); font-size:11.5px; color:var(--faint); }
+  .tag { margin:6px 4px 0 0; }
+  .star { vertical-align:middle; background:none; border:0; font-size:17px; line-height:1; cursor:pointer; color:var(--faint); padding:2px 5px; margin-right:2px; border-radius:6px; }
+  .star.on { color:var(--accent); }
+  .star:hover { color:var(--ink); background:var(--hover); }
   .mix { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 3.5em auto; gap:8px; align-items:center; margin-bottom:8px; }
   .mix select { width:100%; }
   .mix output, .ctl output { font-variant-numeric:tabular-nums; text-align:right; }
@@ -35,26 +42,37 @@
   input[type=range] { width:100%; }
   textarea { width:100%; }
   .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
-  .option { border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .option { border:1px solid var(--line); border-radius:var(--radius); padding:14px; background:var(--bg); display:flex; flex-direction:column; gap:8px; }
   audio { width:100%; max-width:420px; }
-  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; }
-  .bar span { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .bar span { display:block; width:0; }
   .scores { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-  .score { border:1px solid var(--line); border-radius:10px; padding:10px; }
-  .score b { font-size:1.4rem; display:block; }
-  .note { background:var(--bg); border-left:3px solid var(--warn); padding:8px 12px; border-radius:6px; font-size:.92rem; }
-  .linkish { font:inherit; background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; cursor:pointer; }
+  .score { border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; background:var(--bg); }
+  .score b { font-size:22px; font-weight:650; letter-spacing:-.02em; display:block; font-variant-numeric:tabular-nums; }
   .players { display:grid; gap:8px; }
   @media (max-width:520px) { .mix { grid-template-columns:minmax(0,1fr) 3.5em auto; } .mix input[type=range] { grid-column:1 / -1; grid-row:2; } }
 </style>
 </head>
 <body>
-<header class="apphead"><div class="apphead-inner"><a class="brand" href="index.html"><img src="icon.svg" alt="" width="28" height="28">Voice Studio</a>
-<nav class="appnav" aria-label="Main"><a href="index.html">Clean</a><a href="studio.html">Studio</a><a href="voicelab.html" aria-current="page">Voice Lab</a></nav></div></header>
+<div class="shell">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="26" height="26"><span>Voice Studio</span></a>
+<nav class="appnav" aria-label="Main">
+<p class="navlabel" aria-hidden="true">Create</p>
+<a href="studio.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.75h6.25l3 3v11.5H5.5z"/><path d="M8.25 9h4.5M8.25 12h4.5M8.25 15h2.5"/></svg>Studio</a>
+<a href="index.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h1.5M6.5 6.5v7M10 3v14M13.5 6.5v7M16.5 9v2"/></svg>Clean</a>
+<p class="navlabel" aria-hidden="true">Voices</p>
+<a href="voicelab.html" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 2.75h5M8.5 2.75V8l-4.2 7.4a1.6 1.6 0 0 0 1.4 2.35h8.6a1.6 1.6 0 0 0 1.4-2.35L11.5 8V2.75"/><path d="M6 13.25h8"/></svg>Voice Lab</a>
+<a href="samples.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.75 3 6.25l7 3.5 7-3.5z"/><path d="m3 10 7 3.5 7-3.5M3 13.75l7 3.5 7-3.5"/></svg>Sample collections</a>
+</nav>
+<div class="sidebar-foot">
+<button type="button" class="themebtn" data-theme-toggle><svg class="moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 12.4A6.5 6.5 0 0 1 7.6 4a6.5 6.5 0 1 0 8.4 8.4z"/></svg><svg class="sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.75M10 15.75v1.75M2.5 10h1.75M15.75 10h1.75M4.7 4.7l1.25 1.25M14.05 14.05l1.25 1.25M4.7 15.3l1.25-1.25M14.05 5.95l1.25-1.25"/></svg><span>Light theme</span></button>
+<p class="localchip">Running on this computer</p>
+</div>
+</aside>
+<div class="workspace">
 <main class="page">
-  <h1>Voice Lab</h1>
-  <p><a href="samples.html">Voice sample collections</a></p>
-  <p class="lede">Browse every voice, mix new ones, describe a voice in words, or match one from a recording. Everything runs on this computer.</p>
+  <div class="pagehead"><div><h1>Voice Lab</h1>
+  <p class="lede">Browse every voice, mix new ones, describe a voice in words, or match one from a recording. Everything runs on this computer.</p></div></div>
   <div class="tabs" role="tablist" aria-label="Voice Lab sections">
     <button role="tab" id="tab-library" aria-controls="library" aria-selected="true">Library</button>
     <button role="tab" id="tab-design" aria-controls="design" aria-selected="false" tabindex="-1">Design</button>
@@ -153,6 +171,9 @@
     <p class="hint" id="cloneFallback">If nothing appears above, the cloning engine isn't installed yet.</p>
   </section>
 </main>
+</div>
+</div>
+<script src="shell.js"></script>
 <script src="voicelab.js" defer></script>
 <script src="clone.js" defer></script>
 </body>

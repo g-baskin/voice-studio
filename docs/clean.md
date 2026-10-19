@@ -1,7 +1,8 @@
 # Clean: fix robotic and echoey voices
 
 The Clean page (and `voicestudio clean`) removes the metallic ringing, hollow echo and robotic buzz from AI voices in
-audio or video. This guide has the details; the project overview is in the [README](../README.md).
+audio or video. Open it from **Clean** in the sidebar, under Create; it is also the page at the app's root
+address. This guide has the details; the project overview is in the [README](../README.md).
 
 ## Command line and web
 

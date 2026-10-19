@@ -10,12 +10,14 @@ language: js
 depends_on: []
 used_by: []
 tested_by: []
-last_commit_hash: "0a207b37dc9809791194e8b796c9113351ebfb6e"
+last_commit_hash: "63d7a43477a41aa33c0d02f362bee8ad77f54a86"
 tags:
   - entity
   - cleanup
 related:
   - "[[concepts/cleanup-processing-pipeline]]"
+  - "[[concepts/web-static-file-caching]]"
+  - "[[entities/web-shell-module]]"
 sources: []
 ---
 
@@ -28,25 +30,26 @@ Minimal service worker caching the app shell so the page installs as an app (`sr
 ## Signature / Definition
 
 ```js
-const CACHE = 'naturalvoice-v4'
-const SHELL = ['./', 'index.html', 'workflow.js', 'app.css', ...]
+const CACHE = 'naturalvoice-v5'
+const SHELL = ['./', 'index.html', 'workflow.js', 'shell.js', 'app.css', ...]
 ```
 
 ## Behavior
 
-- Install caches `SHELL` (`sw.js:2-18`); activate deletes older `naturalvoice-*` caches (`:19-29`).
-- Fetch: never intercepts non-GET or `/api/` requests; otherwise network first, cache fallback (`:30-37`).
-- Registration site not located in this chunk (recorded as a gap).
+- Install caches `SHELL` (`sw.js:2-19`); activate deletes older `naturalvoice-*` caches (`:20-30`).
+- Fetch: never intercepts non-GET or `/api/` requests; otherwise network first, cache fallback (`:31-37`).
+- Registered by the Clean page (`src/naturalvoice/web/index.html:349`).
+- Desktop UI redesign (uncommitted on `63d7a43`): cache renamed from `naturalvoice-v4` to `naturalvoice-v5` and [[entities/web-shell-module]] added to `SHELL`. See [[concepts/web-static-file-caching]].
 
 ## Connections
 
 - **depends_on:** none in chunk
 - **used_by:** none found
-- **related concepts:** [[concepts/cleanup-processing-pipeline]], [[concepts/cleanup-job-lifecycle]]
+- **related concepts:** [[concepts/cleanup-processing-pipeline]], [[concepts/cleanup-job-lifecycle]], [[concepts/web-static-file-caching]]
 
 ## Tested by
 
-- none found
+- `tests/test_brand.py:52-54` (every `SHELL` file exists)
 
 ## History
 

@@ -2,7 +2,10 @@
 
 Multi-voice voice-over production, fully offline: write or paste a script, give each line a voice and a
 delivery, render a mastered mix with captions, stems and a timeline. Page: `studio.html`; API: `/api/studio`;
-engine: `src/naturalvoice/studio.py`.
+engine: `src/naturalvoice/studio.py`. Open it from **Studio** in the sidebar, under Create.
+
+On a window 1240 px or wider, the page has two columns: the script on the left, and Export and Render in a
+panel on the right that stays in view while you scroll. Narrower windows show one column.
 
 ## Features
 - **Line cards**: text, speaker name, voice (stock / Voice Lab `custom:` / `clone:`), delivery preset,

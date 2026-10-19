@@ -19,6 +19,7 @@ Generated pages describing modules and symbols of this repo. Pages are derived f
 | How audio cleanup flows through the app | [concepts/cleanup-processing-pipeline.md](concepts/cleanup-processing-pipeline.md), [concepts/cleanup-job-lifecycle.md](concepts/cleanup-job-lifecycle.md) |
 | How Studio renders a project and uses an AI writer | [concepts/studio-render-pipeline.md](concepts/studio-render-pipeline.md), [concepts/studio-writing-assist-llm-fallback.md](concepts/studio-writing-assist-llm-fallback.md) |
 | Voice categories, the isolated engines and reference versions | [concepts/voices-voice-categories.md](concepts/voices-voice-categories.md), [concepts/voices-isolated-engines.md](concepts/voices-isolated-engines.md), [concepts/voices-reference-versioning.md](concepts/voices-reference-versioning.md) |
+| The web shell, theme and file caching | [concepts/web-theming-flow.md](concepts/web-theming-flow.md), [concepts/web-static-file-caching.md](concepts/web-static-file-caching.md) |
 | One module or symbol | `entities/<module>-module.md` or `entities/<module>-<symbol>.md` |
 
 ## How each part is kept current

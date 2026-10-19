@@ -20,9 +20,28 @@ all entries below describe unreleased source, not historical releases.
   for cloning; it does not train a model (`0a207b3`).
 - An optional, separately installed media engine for sample collections, set up with
   `scripts/setup_media_engine.sh`; the main and Chatterbox environments are not changed (`0a207b3`).
+- A light theme to match the dark one. The app follows your system's light or dark setting until you choose a
+  theme with the switch in the sidebar; the choice is remembered in that browser and applied before the page
+  appears, so there is no flash of the wrong theme.
+
+### Changed
+
+- A new desktop look across all pages: a warm, dark-first design with a soft amber accent, shared by Clean,
+  Studio, Voice Lab and Sample collections.
+- Navigation moved from the top header to a left sidebar on every page, grouped as Create (Studio, Clean) and
+  Voices (Voice Lab, Sample collections), with a "Running on this computer" indicator. On narrow windows it
+  becomes a bar across the top. The Clean page heading is now "Clean", and Voice Lab's separate sample
+  collections link at the top of the page is replaced by the sidebar entry.
+- Studio on wide windows (1240 px and up) shows the script on the left and Export and Render in a panel on the
+  right that stays in view while you scroll.
+- Voice Lab uses segmented tabs, highlights the voice under the pointer and keeps list actions quieter until
+  you hover or focus a voice.
+- Nothing else changed: buttons, settings and features work as before.
 
 ### Fixed
 
 - Python's reported version and the macOS launcher's version now match the package's `0.3.0` source version.
+- After an update, the browser no longer shows new pages with an old cached stylesheet: the app now asks the
+  browser to check every page file for changes, and the offline copy is refreshed.
 
 [Unreleased]: https://github.com/g-baskin/voice-studio/commits/dev

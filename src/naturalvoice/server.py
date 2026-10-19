@@ -242,4 +242,15 @@ for _r in (
 ):
     app.include_router(_r)
 
-app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+
+class _AppFiles(StaticFiles):
+    """Serve the web app so browsers revalidate every file (cheap 304s via ETag) instead of reusing a stale
+    copy: a cached old app.css with a new page layout breaks the UI after an update."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", _AppFiles(directory=WEB, html=True), name="web")

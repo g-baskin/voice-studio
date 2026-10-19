@@ -52,3 +52,11 @@ def test_manifest_icons_and_page_links_resolve_over_http():
     shell = re.findall(r'"([\w.-]+\.(?:png|svg|js|css|webmanifest))"', (WEB / "sw.js").read_text())
     for f in shell:
         assert (WEB / f).exists(), f"service worker caches a missing file: {f}"
+
+
+def test_web_files_are_revalidated_so_updates_never_mix_old_and_new_assets():
+    c = TestClient(server.app)
+    for path in ("/studio.html", "/app.css", "/shell.js"):
+        r = c.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", path
+        assert c.get(path, headers={"If-None-Match": r.headers["etag"]}).status_code == 304, path

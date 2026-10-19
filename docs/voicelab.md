@@ -1,6 +1,6 @@
 # Voice Lab
 
-Open `voicelab.html` (Voice Lab in the top nav). Everything runs offline on this computer. Voices you make are
+Open `voicelab.html` (**Voice Lab** in the sidebar, under Voices). Everything runs offline on this computer. Voices you make are
 saved as `custom:<id>` in `data/voices` and can be used anywhere a voice id is accepted (Studio, CLI, `/api/speak`).
 
 All Voice Lab voices live inside **Kokoro's style space**: a voice is a style array of shape (510, 1, 256), and
@@ -10,7 +10,7 @@ true clone (true cloning is in the Clone section, provided by a separate engine)
 ## Voice sample collections
 
 To collect approved recordings of one person and build cloned-voice reference versions from them, use the
-**Voice sample collections** link at the top of Voice Lab or in the Clone tab. See
+**Sample collections** link in the sidebar or the link in the Clone tab. See
 [sample-collections.md](sample-collections.md). Collections produce cloned voices, not custom voices.
 
 ## Library

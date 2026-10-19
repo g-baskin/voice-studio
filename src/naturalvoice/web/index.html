@@ -3,77 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1310">
 <title>Voice Studio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#121110">
+<script data-theme-boot>try{const t=localStorage.getItem('voicestudio-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="stylesheet" href="app.css">
 <style>
-  :root { --bg:#f6f4ef; --card:#fff; --ink:#1f2a24; --muted:#66706a; --line:#e3e0d8; --accent:#2f6b4f; --accent-ink:#fff; --bad:#a33a2b; --good:#2f6b4f; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141916; --card:#1d2420; --ink:#eef1ec; --muted:#9aa59e; --line:#2c3530; --accent:#6fbf94; --accent-ink:#0f1512; --bad:#ef8b7c; --good:#7fd1a4; } }
-  * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
-  header h1 { margin:0; font-size:1.6rem; letter-spacing:-.01em; }
-  header p { margin:4px 0 20px; color:var(--muted); }
-  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; }
-  .tabs button { background:none; border:0; padding:10px 14px; font:inherit; color:var(--muted); border-bottom:2px solid transparent; cursor:pointer; }
-  .tabs button[aria-selected="true"] { color:var(--ink); border-color:var(--accent); font-weight:600; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
-  label { display:block; font-weight:600; margin-bottom:6px; }
-  .hint { color:var(--muted); font-size:.9rem; font-weight:400; }
-  textarea, select, input[type=number], input[type=text] { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  .page.clean { max-width:960px; }
+  #panel-clean .btn, #panel-speak .btn, #result .btn { margin:12px 6px 0 0; }
+  #result [role=group] .btn { margin-top:0; }
+  label { display:block; margin-bottom:6px; }
+  textarea, select, input[type=number], input[type=text] { width:100%; }
   textarea { min-height:140px; resize:vertical; }
-  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-top:14px; }
-  .drop { border:2px dashed var(--line); border-radius:12px; padding:32px 16px; text-align:center; cursor:pointer; transition:border-color .15s; }
-  .drop:hover, .drop.over, .drop:focus-visible { border-color:var(--accent); outline:none; }
-  .drop strong { display:block; font-size:1.05rem; }
-  .btn { display:inline-flex; align-items:center; gap:8px; background:var(--accent); color:var(--accent-ink); border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:600; cursor:pointer; margin-top:16px; text-decoration:none; }
-  .btn:disabled { opacity:.5; cursor:not-allowed; }
-  .btn.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); }
-  details { margin-top:14px; } summary { cursor:pointer; color:var(--muted); }
-  .slider { display:grid; grid-template-columns:150px 1fr 40px; align-items:center; gap:10px; margin-top:8px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-top:16px; }
+  .drop { display:flex; flex-direction:column; align-items:center; gap:4px; border:1.5px dashed var(--line-strong); border-radius:var(--radius);
+          padding:36px 16px; text-align:center; cursor:pointer; background:var(--bg); transition:border-color .15s, background .15s; }
+  .drop::before { content:""; width:40px; height:40px; margin-bottom:8px; border-radius:10px; background:var(--accent-soft) center/20px no-repeat
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23d99a4e' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V3.5M6 7.5l4-4 4 4M3.5 13v2.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V13'/%3E%3C/svg%3E"); }
+  .drop:hover, .drop.over, .drop:focus-visible { border-color:var(--accent); background:var(--accent-soft); outline:none; }
+  .drop strong { display:block; font-size:15px; }
+  details { margin-top:16px; }
+  .slider { display:grid; grid-template-columns:170px 1fr 44px; align-items:center; gap:12px; margin-top:6px; }
   .slider label { margin:0; font-weight:500; }
-  input[type=range] { width:100%; accent-color:var(--accent); }
-  .progress { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:14px; }
-  .progress div { height:100%; background:var(--accent); width:0; transition:width .3s; }
-  .status { color:var(--muted); margin-top:8px; min-height:1.5em; }
-  .error { color:var(--bad); }
+  .slider .hint { text-align:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; }
+  .progress { margin-top:14px; }
+  .status { margin-top:8px; }
   .compare { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px; }
   @media (max-width:600px) { .compare { grid-template-columns:1fr; } .slider { grid-template-columns:110px 1fr 36px; } }
-  audio, video { width:100%; margin-top:6px; border-radius:8px; }
-  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:.95rem; }
-  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  audio, video { width:100%; margin-top:8px; }
+  table { margin-top:14px; }
   td.num { font-variant-numeric:tabular-nums; }
-  .good { color:var(--good); font-weight:600; } .worse { color:var(--bad); }
-  [hidden] { display:none !important; }
-  h2 { font-size:1.15rem; margin:16px 0 8px; }
+  .good { font-weight:600; }
+  h2 { margin:18px 0 8px; }
+  #result > h2:first-child { margin-top:0; }
   #queueList { padding-left:24px; overflow-wrap:anywhere; }
   #queueList li { margin:8px 0; }
   #queueList button, #queueList a { margin-left:8px; }
   #resultTitle, #resultSettings { overflow-wrap:anywhere; }
   #abSeek { margin-top:8px; }
   #resultNotes p { margin:8px 0; }
-  button[aria-pressed="true"] { border:2px solid var(--accent); }
-  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 </style>
 </head>
 <body>
-<header class="apphead"><div class="apphead-inner">
-  <a class="brand" href="index.html"><img src="icon.svg" alt="" width="28" height="28">Voice Studio</a>
-  <nav class="appnav" aria-label="Main">
-    <a href="index.html" aria-current="page">Clean</a>
-    <a href="studio.html">Studio</a>
-    <a href="voicelab.html">Voice Lab</a>
-  </nav>
-</div></header>
-<main>
-  <header>
-    <h1>Voice Studio</h1>
-    <p>Make AI voices sound human: no metallic tone, no hollow echo. Runs on your computer.</p>
-  </header>
+<div class="shell">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="26" height="26"><span>Voice Studio</span></a>
+<nav class="appnav" aria-label="Main">
+<p class="navlabel" aria-hidden="true">Create</p>
+<a href="studio.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.75h6.25l3 3v11.5H5.5z"/><path d="M8.25 9h4.5M8.25 12h4.5M8.25 15h2.5"/></svg>Studio</a>
+<a href="index.html" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h1.5M6.5 6.5v7M10 3v14M13.5 6.5v7M16.5 9v2"/></svg>Clean</a>
+<p class="navlabel" aria-hidden="true">Voices</p>
+<a href="voicelab.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 2.75h5M8.5 2.75V8l-4.2 7.4a1.6 1.6 0 0 0 1.4 2.35h8.6a1.6 1.6 0 0 0 1.4-2.35L11.5 8V2.75"/><path d="M6 13.25h8"/></svg>Voice Lab</a>
+<a href="samples.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.75 3 6.25l7 3.5 7-3.5z"/><path d="m3 10 7 3.5 7-3.5M3 13.75l7 3.5 7-3.5"/></svg>Sample collections</a>
+</nav>
+<div class="sidebar-foot">
+<button type="button" class="themebtn" data-theme-toggle><svg class="moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 12.4A6.5 6.5 0 0 1 7.6 4a6.5 6.5 0 1 0 8.4 8.4z"/></svg><svg class="sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.75M10 15.75v1.75M2.5 10h1.75M15.75 10h1.75M4.7 4.7l1.25 1.25M14.05 14.05l1.25 1.25M4.7 15.3l1.25-1.25M14.05 5.95l1.25-1.25"/></svg><span>Light theme</span></button>
+<p class="localchip">Running on this computer</p>
+</div>
+</aside>
+<div class="workspace">
+<main class="page clean">
+  <div class="pagehead"><div>
+    <h1>Clean</h1>
+    <p class="lede">Make AI voices sound human: no metallic tone, no hollow echo. Runs on your computer.</p>
+  </div></div>
 
   <div class="tabs" role="tablist">
     <button role="tab" id="tab-clean" aria-controls="panel-clean" aria-selected="true">Fix a voice</button>
@@ -185,6 +182,9 @@
     </div>
   </section>
 </main>
+</div>
+</div>
+<script src="shell.js"></script>
 
 <script>
 const $ = (s) => document.querySelector(s);

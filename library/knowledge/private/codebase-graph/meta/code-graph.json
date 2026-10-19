@@ -1183,6 +1183,11 @@
   {
    "kind": "defines",
    "source": "module:naturalvoice.server",
+   "target": "symbol:naturalvoice.server._AppFiles"
+  },
+  {
+   "kind": "defines",
+   "source": "module:naturalvoice.server",
    "target": "symbol:naturalvoice.server._settings_from_form"
   },
   {
@@ -3673,12 +3678,22 @@
   {
    "kind": "loads",
    "source": "web:index.html",
+   "target": "web:shell.js"
+  },
+  {
+   "kind": "loads",
+   "source": "web:index.html",
    "target": "web:workflow.js"
   },
   {
    "kind": "loads",
    "source": "web:samples.html",
    "target": "web:samples.js"
+  },
+  {
+   "kind": "loads",
+   "source": "web:samples.html",
+   "target": "web:shell.js"
   },
   {
    "kind": "requests",
@@ -3744,6 +3759,11 @@
    "kind": "requests",
    "source": "web:samples.js",
    "target": "route:POST /api/samples/sources/{key}/retry"
+  },
+  {
+   "kind": "loads",
+   "source": "web:studio.html",
+   "target": "web:shell.js"
   },
   {
    "kind": "loads",
@@ -3899,6 +3919,11 @@
    "kind": "loads",
    "source": "web:voicelab.html",
    "target": "web:clone.js"
+  },
+  {
+   "kind": "loads",
+   "source": "web:voicelab.html",
+   "target": "web:shell.js"
   },
   {
    "kind": "loads",
@@ -5680,6 +5705,12 @@
   },
   {
    "file": "src/naturalvoice/server.py",
+   "id": "symbol:naturalvoice.server._AppFiles",
+   "kind": "class",
+   "line": 246
+  },
+  {
+   "file": "src/naturalvoice/server.py",
    "id": "symbol:naturalvoice.server._settings_from_form",
    "kind": "function",
    "line": 34
@@ -6863,6 +6894,12 @@
   {
    "file": "src/naturalvoice/web/samples.js",
    "id": "web:samples.js",
+   "kind": "script",
+   "line": 1
+  },
+  {
+   "file": "src/naturalvoice/web/shell.js",
+   "id": "web:shell.js",
    "kind": "script",
    "line": 1
   },
